@@ -32,6 +32,7 @@ jobs:
           mkdir -p build_out
           DYLIB=$(find .theos/obj -name "FFPanel5656.dylib" | head -1)
           cp "$DYLIB" build_out/FF_Panel_5656_Monite_OB56_NO_API.dylib
+          "$THEOS/toolchain/bin/llvm-strip" -x build_out/FF_Panel_5656_Monite_OB56_NO_API.dylib || strip -x build_out/FF_Panel_5656_Monite_OB56_NO_API.dylib
           ls -la build_out
 
       - name: Upload dylib

@@ -414,6 +414,7 @@ NSData *aesDecrypt(NSData *data, NSData *key, NSData *iv) {
     AimTarget = [dict[@(oxorany("AimTarget"))] intValue];
 
     menuAlpha = [dict[@(oxorany("menuAlpha"))] floatValue];
+    if (menuAlpha <= 0.0f) menuAlpha = 1.0f;
     selectedColorIndex = [dict[@(oxorany("selectedColorIndex"))] intValue];
 
     if (!colorValues || selectedColorIndex < 0 || selectedColorIndex >= colorValues.count) {
@@ -572,8 +573,10 @@ NSArray<UIColor *> *colorValues = @[
         panelAccentColor = self.panelAccentColor;
     }
 
+    if (menuAlpha <= 0.0f) menuAlpha = 1.0f;
+
     CGFloat menuWidth = 430, menuHeight = 360;
-    CGSize screenSize = self.view.bounds.size;
+    CGSize screenSize = UIScreen.mainScreen.bounds.size;
     CGRect menuFrame = CGRectMake((screenSize.width - menuWidth) / 2,
                                   (screenSize.height - menuHeight) / 2,
                                   menuWidth,
