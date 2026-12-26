@@ -1,0 +1,40 @@
+name: Build dylib
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Theos
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential fakeroot rsync curl perl xz-utils git libxml2 libtinfo6 make
+          export THEOS=$HOME/theos
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"
+          ARCH=$(uname -m)
+          curl -sL "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-${ARCH}.tar.xz" | tar -xJf - -C "$THEOS/toolchain/"
+          "$THEOS/bin/install-sdk" iPhoneOS16.5
+
+      - name: Build
+        run: |
+          set -e
+          make clean
+          make FINALPACKAGE=1
+          mkdir -p build_out
+          find .theos -name "*.dylib" -exec cp {} build_out/ \;
+          ls -la build_out
+
+      - name: Upload dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: FFPanel5656-dylib
+          path: build_out/*.dylib
