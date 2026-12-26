@@ -30,7 +30,8 @@ jobs:
           make clean
           make FINALPACKAGE=1
           mkdir -p build_out
-          find .theos -name "*.dylib" -exec cp {} build_out/ \;
+          DYLIB=$(find .theos/obj -name "FFPanel5656.dylib" | head -1)
+          cp "$DYLIB" build_out/FF_Panel_5656_Monite_OB56_NO_API.dylib
           ls -la build_out
 
       - name: Upload dylib
