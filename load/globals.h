@@ -55,6 +55,13 @@ extern bool ESPSkeleton;
 
 extern bool enableESP;
 
+extern float espBoxColor[4];
+extern float espLineColor[4];
+extern float espHealthColor[4];
+extern float espNameColor[4];
+extern float espDistanceColor[4];
+extern float espSkeletonColor[4];
+
 extern bool SilentAim;
 
 extern bool forceHighFPS;

@@ -102,6 +102,16 @@ float AimSpeed = 1.0f; // Valor entre 0.0f e 1.0f — 1.0 mira instantaneamente,
 float colorVisible[4]   = { 0.8f, 0.498f, 1.0f, 1.0f };  // Roxo claro
 float colorInvisible[4] = { 0.8f, 0.498f, 1.0f, 1.0f };  // Mesmo roxo claro
 
+// Per-element ESP colors (RGBA 0..1), editable from the menu color squares
+float espBoxColor[4]      = { 0.0f, 1.0f, 0.0f, 1.0f };  // green (reference)
+float espLineColor[4]     = { 1.0f, 1.0f, 1.0f, 1.0f };  // white
+float espHealthColor[4]   = { 0.0f, 1.0f, 0.15f, 1.0f }; // green at full HP, lerps to red when low
+float espNameColor[4]     = { 1.0f, 1.0f, 1.0f, 1.0f };  // white
+float espDistanceColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };  // white
+float espSkeletonColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };  // white
+
+static inline ImColor EspColor(const float c[4]) { return ImColor(c[0], c[1], c[2], c[3]); }
+
 void* get_main() {
     return OB56::call<void*>(Offsets::get_main);
 }
@@ -555,99 +565,54 @@ void DrawEsp() {
 
         ImVec2 screenTopCenter(screenWidth / 2.0f, 0.0f);
         ImVec2 boxTopCenter((topLeft.x + bottomRight.x) / 2.0f, topLeft.y);
-        ImColor lineColor = (targetEnemy && targetEnemy == player && IsVisible(player)) ? ImColor(0, 255, 0) : ImColor(255, 255, 255);
 
-        if (ESPLine) drawList->AddLine(screenTopCenter, boxTopCenter, lineColor, 0.9f);
-        if (ESPBox) drawList->AddRect(topLeft, bottomRight, lineColor, 0.0f, 0, 0.7f);
+        if (ESPLine) drawList->AddLine(screenTopCenter, boxTopCenter, EspColor(espLineColor), 0.5f);
+        if (ESPBox) drawList->AddRect(topLeft, bottomRight, EspColor(espBoxColor), 0.0f, 0, 0.6f);
 
         if (get_isLiving(player)) {
             int health = get_HP(player);
             int maxhp = get_maxHP(player);
 
-            float boxTopY = topLeft.y;
-            float containerYOffset = 6.0f;
-            float containerY = boxTopY - 5.0f - 10.0f - containerYOffset;
             float boxCenterX = (topLeft.x + bottomRight.x) / 2.0f;
+            float healthFrac = (maxhp > 0) ? (float)health / (float)maxhp : 0.0f;
+            if (healthFrac < 0.0f) healthFrac = 0.0f;
+            if (healthFrac > 1.0f) healthFrac = 1.0f;
 
-            ImVec2 HPBarCenter(boxCenterX, containerY);
-            float HPBarWidth = 70.0f;
-            float HPBarHeight = 4.5f;
-            float rounding = HPBarHeight / 2.0f;
-
-            ImVec2 HPBarTopLeft(HPBarCenter.x - HPBarWidth / 2, HPBarCenter.y - HPBarHeight / 2);
-            ImVec2 HPBarBottomRight = HPBarTopLeft;
-            HPBarBottomRight.x += (HPBarWidth * health / maxhp);
-            HPBarBottomRight.y += HPBarHeight;
-
-            ImColor healthColor;
-            if (get_IsDieing(player)) {
-                healthColor = ImColor(255, 0, 0);
-            } else {
-                healthColor = (health >= 140) ? ImColor(0, 255, 0) :
-                              (health >= 80) ? ImColor(255, 255, 0) : ImColor(255, 0, 0);
-            }
-
-            if (ESPHealth) {
-                drawList->AddRectFilled(ImVec2(HPBarCenter.x - HPBarWidth / 2, HPBarCenter.y - HPBarHeight / 2),
-                                        ImVec2(HPBarCenter.x + HPBarWidth / 2, HPBarCenter.y + HPBarHeight / 2),
-                                        ImColor(0, 0, 0, 110), rounding);
-                drawList->AddRectFilled(HPBarTopLeft, HPBarBottomRight, healthColor, rounding);
-                for (int i = 0; i < 3; ++i) {
-                    float segStart = HPBarTopLeft.x + i * (HPBarWidth / 3.0f);
-                    float segEnd = segStart + (HPBarWidth / 3.0f);
-                    drawList->AddRect(ImVec2(segStart, HPBarTopLeft.y),
-                                      ImVec2(segEnd, HPBarTopLeft.y + HPBarHeight),
-                                      ImColor(0, 0, 0), rounding, ImDrawCornerFlags_All, 0.9f);
+            // Thin vertical HP bar on the left of the box (no floating plate on top)
+            if (ESPHealth && boxHeight > 8.0f) {
+                float barW = 3.0f;
+                float barX = topLeft.x - barW - 3.0f;
+                float barTop = topLeft.y;
+                float barBottom = bottomRight.y;
+                drawList->AddRectFilled(ImVec2(barX, barTop), ImVec2(barX + barW, barBottom), ImColor(0, 0, 0, 140), 1.0f);
+                if (healthFrac > 0.0f) {
+                    float fillTop = barBottom - (barBottom - barTop) * healthFrac;
+                    ImColor healthColor = get_IsDieing(player)
+                        ? ImColor(255, 40, 40, 255)
+                        : collerp(ImColor(1.0f, 0.15f, 0.15f, 1.0f), EspColor(espHealthColor), healthFrac);
+                    drawList->AddRectFilled(ImVec2(barX, fillTop), ImVec2(barX + barW, barBottom), healthColor, 1.0f);
                 }
             }
 
             if (ESPName) {
                 std::string nickname = IsClientBot(player) ? "BOT" : getPlayerNickname(player);
-                float fontScale = 0.40f;
-                float textSizeY = ImGui::GetFontSize() * fontScale;
-                ImVec2 textSize = ImGui::CalcTextSize(nickname.c_str()) * fontScale;
-                float nameY = HPBarCenter.y + HPBarHeight / 2 + 3.0f;
-                ImVec2 namePosition(boxCenterX - textSize.x / 2, nameY);
-                ImVec2 bgMin(boxCenterX - HPBarWidth / 2, namePosition.y - 2);
-                ImVec2 bgMax(boxCenterX + HPBarWidth / 2, namePosition.y + textSize.y + 3);
-                float cutSize = 4.0f;
-
-                ImVec2 points[6] = {
-                    ImVec2(bgMin.x + cutSize, bgMin.y),
-                    ImVec2(bgMax.x, bgMin.y),
-                    ImVec2(bgMax.x, bgMax.y - cutSize),
-                    ImVec2(bgMax.x - cutSize, bgMax.y),
-                    ImVec2(bgMin.x, bgMax.y),
-                    ImVec2(bgMin.x, bgMin.y + cutSize)
-                };
-
-                drawList->AddConvexPolyFilled(points, 6, ImColor(6, 9, 14, 255));
-
-                ImColor lineCol = ImColor(1.0f, 0.5f, 1.0f, 1.0f);
-                if (panelAccentColor) {
-                    CGFloat r, g, b, a;
-                    if ([panelAccentColor getRed:&r green:&g blue:&b alpha:&a]) {
-                        lineCol = ImColor((float)r, (float)g, (float)b, (float)a);
-                    }
+                if (!nickname.empty()) {
+                    float fontSize = 11.0f;
+                    ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, nickname.c_str());
+                    ImVec2 namePos(boxCenterX - textSize.x / 2.0f, topLeft.y - textSize.y - 4.0f);
+                    drawList->AddText(ImGui::GetFont(), fontSize, ImVec2(namePos.x + 1.0f, namePos.y + 1.0f), ImColor(0, 0, 0, 170), nickname.c_str());
+                    drawList->AddText(ImGui::GetFont(), fontSize, namePos, EspColor(espNameColor), nickname.c_str());
                 }
-
-                drawList->AddLine(ImVec2(bgMin.x, bgMax.y), ImVec2(bgMax.x - cutSize, bgMax.y), lineCol, 1.0f);
-                drawList->AddLine(ImVec2(bgMax.x - cutSize, bgMax.y), ImVec2(bgMax.x, bgMax.y - cutSize), lineCol, 1.0f);
-                drawList->AddText(ImGui::GetFont(), textSizeY, namePosition, ImColor(179, 179, 179, 255), nickname.c_str());
             }
 
             if (ESPDistance) {
                 char distanceText[32];
-                sprintf(distanceText, "%.0f m", distance);
-                ImVec2 distSize = ImGui::CalcTextSize(distanceText) * 0.45f;
-                float distY = HPBarCenter.y - distSize.y - 2.0f;
-                float distX = HPBarCenter.x - HPBarWidth / 2 + 2.0f;
-                ImVec2 distPos(distX, distY);
-
-                ImColor distColor = (distance <= 10.0f) ? ImColor(255, 0, 0) :
-                                    (distance <= 20.0f) ? ImColor(255, 128, 0) :
-                                    (distance <= 30.0f) ? ImColor(255, 255, 0) : ImColor(0, 255, 0);
-                drawList->AddText(ImGui::GetFont(), ImGui::GetFontSize() * 0.45f, distPos, distColor, distanceText);
+                sprintf(distanceText, "[%dM]", (int)lroundf(distance));
+                float fontSize = 11.0f;
+                ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, distanceText);
+                ImVec2 distPos(boxCenterX - textSize.x / 2.0f, bottomRight.y + 3.0f);
+                drawList->AddText(ImGui::GetFont(), fontSize, ImVec2(distPos.x + 1.0f, distPos.y + 1.0f), ImColor(0, 0, 0, 170), distanceText);
+                drawList->AddText(ImGui::GetFont(), fontSize, distPos, EspColor(espDistanceColor), distanceText);
             }
 
             if (ESPSkeleton) {
@@ -665,10 +630,7 @@ void DrawEsp() {
                 Vector3 leftToe = GetLeftToePosition(player);
                 Vector3 rightToe = GetRightToePosition(player);
 
-                CGFloat r = 1, g = 1, b = 1, a = 1;
-                if (panelAccentColor && [panelAccentColor getRed:&r green:&g blue:&b alpha:&a]) {
-                }
-                ImColor skeletonColor = ImColor((float)r, (float)g, (float)b, (float)a);
+                ImColor skeletonColor = EspColor(espSkeletonColor);
 
                 ImVec2 screenHead = world2screen_i(head);
                 ImVec2 screenNeck = world2screen_i(neck);
@@ -684,17 +646,17 @@ void DrawEsp() {
                 ImVec2 screenLeftToe = world2screen_i(leftToe);
                 ImVec2 screenRightToe = world2screen_i(rightToe);
 
-                drawList->AddLine(screenNeck, screenHip, skeletonColor, 1.0f);
-                drawList->AddLine(screenNeck, screenLeftShoulder, skeletonColor, 1.0f);
-                drawList->AddLine(screenNeck, screenRightShoulder, skeletonColor, 1.0f);
-                drawList->AddLine(screenLeftShoulder, screenLeftForeArm, skeletonColor, 1.0f);
-                drawList->AddLine(screenRightShoulder, screenRightForeArm, skeletonColor, 1.0f);
-                drawList->AddLine(screenLeftForeArm, screenLeftHand, skeletonColor, 1.0f);
-                drawList->AddLine(screenRightForeArm, screenRightHand, skeletonColor, 1.0f);
-                drawList->AddLine(screenHip, screenLeftAnkle, skeletonColor, 1.0f);
-                drawList->AddLine(screenHip, screenRightAnkle, skeletonColor, 1.0f);
-                drawList->AddLine(screenLeftAnkle, screenLeftToe, skeletonColor, 1.0f);
-                drawList->AddLine(screenRightAnkle, screenRightToe, skeletonColor, 1.0f);
+                drawList->AddLine(screenNeck, screenHip, skeletonColor, 0.7f);
+                drawList->AddLine(screenNeck, screenLeftShoulder, skeletonColor, 0.7f);
+                drawList->AddLine(screenNeck, screenRightShoulder, skeletonColor, 0.7f);
+                drawList->AddLine(screenLeftShoulder, screenLeftForeArm, skeletonColor, 0.7f);
+                drawList->AddLine(screenRightShoulder, screenRightForeArm, skeletonColor, 0.7f);
+                drawList->AddLine(screenLeftForeArm, screenLeftHand, skeletonColor, 0.7f);
+                drawList->AddLine(screenRightForeArm, screenRightHand, skeletonColor, 0.7f);
+                drawList->AddLine(screenHip, screenLeftAnkle, skeletonColor, 0.7f);
+                drawList->AddLine(screenHip, screenRightAnkle, skeletonColor, 0.7f);
+                drawList->AddLine(screenLeftAnkle, screenLeftToe, skeletonColor, 0.7f);
+                drawList->AddLine(screenRightAnkle, screenRightToe, skeletonColor, 0.7f);
             }
         }
     }
