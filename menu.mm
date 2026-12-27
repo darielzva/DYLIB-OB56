@@ -173,6 +173,15 @@ static int selectedColorIndex = 0;
 static UIColor *strongColor = nil;
 UIColor *panelAccentColor = nil;
 
+BOOL gLightTheme = NO;
+static BOOL (^gDimProvider)(void) = nil;
+static NSMutableArray *gDimRows = nil;
+
+static const CGFloat kMenuW = 530.0;
+static const CGFloat kMenuH = 346.0;
+static const CGFloat kTopH = 44.0;
+static const CGFloat kSidebarW = 138.0;
+
 typedef NS_ENUM(NSUInteger, MenuTab) {
     MenuTabVisuals = 0,
     MenuTabAimbot  = 1,
@@ -183,14 +192,24 @@ typedef NS_ENUM(NSUInteger, MenuTab) {
     MenuTabVersion = 6
 };
 
-static UIColor *flkColor(void)   { return [UIColor colorWithRed:10/255.0 green:10/255.0 blue:12/255.0 alpha:1.0]; }
-static UIColor *flkBg(void)      { return [UIColor colorWithRed:14/255.0 green:14/255.0 blue:17/255.0 alpha:1.0]; }
-static UIColor *flkSidebar(void) { return [UIColor colorWithRed:17/255.0 green:17/255.0 blue:20/255.0 alpha:1.0]; }
-static UIColor *flkCard(void)    { return [UIColor colorWithRed:24/255.0 green:24/255.0 blue:29/255.0 alpha:1.0]; }
-static UIColor *flkTrack(void)   { return [UIColor colorWithRed:46/255.0 green:46/255.0 blue:54/255.0 alpha:1.0]; }
-static UIColor *flkLine(void)    { return [UIColor colorWithRed:34/255.0 green:34/255.0 blue:40/255.0 alpha:1.0]; }
-static UIColor *flkText(void)    { return [UIColor colorWithRed:0.95 green:0.95 blue:0.96 alpha:1.0]; }
-static UIColor *flkSub(void)     { return [UIColor colorWithRed:0.55 green:0.55 blue:0.60 alpha:1.0]; }
+static UIColor *flkRGB(CGFloat r, CGFloat g, CGFloat b) {
+    return [UIColor colorWithRed:r / 255.0 green:g / 255.0 blue:b / 255.0 alpha:1.0];
+}
+// Dark theme (default, matches reference)
+static UIColor *flkColor(void)    { return gLightTheme ? flkRGB(255, 255, 255) : flkRGB(11, 11, 13); }
+static UIColor *flkBg(void)       { return gLightTheme ? flkRGB(255, 255, 255) : flkRGB(11, 11, 13); }
+static UIColor *flkSidebar(void)  { return gLightTheme ? flkRGB(245, 245, 247) : flkRGB(15, 15, 17); }
+static UIColor *flkCard(void)     { return gLightTheme ? flkRGB(239, 239, 244) : flkRGB(28, 28, 32); }
+static UIColor *flkTrack(void)    { return gLightTheme ? flkRGB(214, 214, 221) : flkRGB(52, 52, 58); }
+static UIColor *flkLine(void)     { return gLightTheme ? flkRGB(230, 230, 235) : flkRGB(30, 30, 34); }
+static UIColor *flkText(void)     { return gLightTheme ? flkRGB(18, 18, 22) : flkRGB(242, 242, 245); }
+static UIColor *flkSub(void)      { return gLightTheme ? flkRGB(110, 110, 120) : flkRGB(142, 142, 150); }
+static UIColor *flkDim(void)      { return gLightTheme ? flkRGB(186, 186, 194) : flkRGB(92, 92, 99); }
+static UIColor *flkActiveRow(void){ return gLightTheme ? flkRGB(232, 232, 238) : flkRGB(42, 42, 47); }
+static UIColor *flkIconBox(void)  { return gLightTheme ? flkRGB(228, 228, 234) : flkRGB(38, 38, 43); }
+static UIColor *flkIconIdle(void) { return gLightTheme ? flkRGB(118, 118, 128) : flkRGB(160, 160, 168); }
+static UIColor *flkSegBg(void)    { return gLightTheme ? flkRGB(232, 232, 237) : flkRGB(42, 42, 46); }
+static UIColor *flkSideText(void) { return gLightTheme ? flkRGB(58, 58, 66) : flkRGB(201, 201, 207); }
 
 @implementation _m1Bf03WvGkXe {
     UIView *menuContainer;
@@ -207,7 +226,12 @@ static UIColor *flkSub(void)     { return [UIColor colorWithRed:0.55 green:0.55 
     CGPoint initialTouchPoint;
     float menuAlpha;
     UILabel *topTitleLabel;
-    UIButton *accentPillButton;
+    UIView *topBarView;
+    UIView *topLineView;
+    UIView *dividerView;
+    UIView *themeToggleView;
+    UIView *sidebarFooterView;
+    UILabel *sidebarFooterLabel;
 }
 
 static NSInteger lastToggledVisualIndex = -1;
@@ -338,7 +362,8 @@ NSData *aesDecrypt(NSData *data, NSData *key, NSData *iv) {
         @(oxorany("AimMode")): @(AimMode),
         @(oxorany("AimTarget")): @(AimTarget),
         @(oxorany("menuAlpha")): @(menuAlpha),
-        @(oxorany("selectedColorIndex")): @(selectedColorIndex)
+        @(oxorany("selectedColorIndex")): @(selectedColorIndex),
+        @(oxorany("lightTheme")): @(gLightTheme)
     };
 
     NSData *plistData = [NSPropertyListSerialization dataWithPropertyList:dict format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
@@ -416,6 +441,7 @@ NSData *aesDecrypt(NSData *data, NSData *key, NSData *iv) {
     menuAlpha = [dict[@(oxorany("menuAlpha"))] floatValue];
     if (menuAlpha <= 0.0f) menuAlpha = 1.0f;
     selectedColorIndex = [dict[@(oxorany("selectedColorIndex"))] intValue];
+    gLightTheme = [dict[@(oxorany("lightTheme"))] boolValue];
 
     if (!colorValues || selectedColorIndex < 0 || selectedColorIndex >= colorValues.count) {
         selectedColorIndex = 0;
@@ -472,8 +498,9 @@ NSData *aesDecrypt(NSData *data, NSData *key, NSData *iv) {
     AimMode = 1;
     AimTarget = 0;
 
-    selectedColorIndex = 0;
-    strongColor = [UIColor colorWithRed:0.8 green:0.5 blue:1.0 alpha:1.0];
+    selectedColorIndex = 26;
+    gLightTheme = NO;
+    strongColor = [UIColor colorWithRed:0.12 green:0.52 blue:0.97 alpha:1.0];
     self.panelAccentColor = strongColor;
     panelAccentColor = self.panelAccentColor;
 
@@ -515,7 +542,8 @@ NSData *aesDecrypt(NSData *data, NSData *key, NSData *iv) {
         LocalizedStringObjC(ENCRYPT_NS("Deep Purple")),
         LocalizedStringObjC(ENCRYPT_NS("Crimson")),
         LocalizedStringObjC(ENCRYPT_NS("Electric Blue")),
-        LocalizedStringObjC(ENCRYPT_NS("Sunset Orange"))
+        LocalizedStringObjC(ENCRYPT_NS("Sunset Orange")),
+        LocalizedStringObjC(ENCRYPT_NS("Blue"))
     ];
 }
 
@@ -545,7 +573,8 @@ NSArray<UIColor *> *colorValues = @[
     [UIColor colorWithRed:0.4 green:0.0 blue:0.6 alpha:1.0],    // Deep Purple
     [UIColor colorWithRed:0.86 green:0.08 blue:0.24 alpha:1.0], // Crimson
     [UIColor colorWithRed:0.0 green:0.4 blue:1.0 alpha:1.0],    // Electric Blue
-    [UIColor colorWithRed:1.0 green:0.37 blue:0.0 alpha:1.0]    // Sunset Orange
+    [UIColor colorWithRed:1.0 green:0.37 blue:0.0 alpha:1.0],   // Sunset Orange
+    [UIColor colorWithRed:0.12 green:0.52 blue:0.97 alpha:1.0]  // Blue (default, matches reference)
 ];
 
 + (instancetype)sharedInstance {
@@ -575,93 +604,178 @@ NSArray<UIColor *> *colorValues = @[
 
     if (menuAlpha <= 0.0f) menuAlpha = 1.0f;
 
-    CGFloat menuWidth = 430, menuHeight = 360;
     CGSize screenSize = UIScreen.mainScreen.bounds.size;
-    CGRect menuFrame = CGRectMake((screenSize.width - menuWidth) / 2,
-                                  (screenSize.height - menuHeight) / 2,
-                                  menuWidth,
-                                  menuHeight);
+    CGRect menuFrame = CGRectMake((screenSize.width - kMenuW) / 2,
+                                  (screenSize.height - kMenuH) / 2,
+                                  kMenuW,
+                                  kMenuH);
 
     menuContainer = [[UIView alloc] initWithFrame:menuFrame];
     menuContainer.alpha = menuAlpha;
-    menuContainer.backgroundColor = flkColor();
-    menuContainer.layer.cornerRadius = 18;
+    menuContainer.layer.cornerRadius = 14;
     menuContainer.layer.masksToBounds = YES;
-    menuContainer.layer.borderWidth = 1.0;
-    menuContainer.layer.borderColor = flkLine().CGColor;
+    menuContainer.layer.borderWidth = 0.5;
     [self.view addSubview:menuContainer];
 
-    CGFloat topHeight = 44;
-    CGFloat sidebarWidth = 134;
-
-    UIView *topBar = [[UIView alloc] initWithFrame:CGRectMake(0, 0, menuWidth, topHeight)];
-    topBar.backgroundColor = flkColor();
-    topBar.userInteractionEnabled = YES;
-    [menuContainer addSubview:topBar];
+    topBarView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, kMenuW, kTopH)];
+    topBarView.userInteractionEnabled = YES;
+    [menuContainer addSubview:topBarView];
 
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
     pan.delaysTouchesBegan = NO;
     pan.cancelsTouchesInView = NO;
-    [topBar addGestureRecognizer:pan];
+    [topBarView addGestureRecognizer:pan];
 
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] init];
+    tap.cancelsTouchesInView = NO;
     objc_setAssociatedObject(tap, "headerCallback", ^{
         __ZZeTgkAiCj();
     }, OBJC_ASSOCIATION_COPY_NONATOMIC);
     [tap addTarget:self action:@selector(_handleTapGesture:)];
-    [topBar addGestureRecognizer:tap];
+    [topBarView addGestureRecognizer:tap];
 
-    NSArray<UIColor *> *dotColors = @[
-        [UIColor colorWithRed:1.0 green:0.37 blue:0.34 alpha:1.0],
-        [UIColor colorWithRed:1.0 green:0.74 blue:0.18 alpha:1.0],
-        [UIColor colorWithRed:0.16 green:0.79 blue:0.25 alpha:1.0]
-    ];
-    for (int i = 0; i < 3; i++) {
-        UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(14 + i * 15, (topHeight - 10) / 2, 10, 10)];
-        dot.backgroundColor = dotColors[i];
-        dot.layer.cornerRadius = 5;
-        dot.userInteractionEnabled = NO;
-        [topBar addSubview:dot];
-    }
+    topLineView = [[UIView alloc] initWithFrame:CGRectMake(0, kTopH - 0.5, kMenuW, 0.5)];
+    topLineView.userInteractionEnabled = NO;
+    [menuContainer addSubview:topLineView];
 
-    topTitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(70, 0, menuWidth - 140, topHeight)];
-    topTitleLabel.font = fontSemiBold ? [fontSemiBold fontWithSize:13] : [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
-    topTitleLabel.textColor = flkText();
-    topTitleLabel.textAlignment = NSTextAlignmentCenter;
-    topTitleLabel.userInteractionEnabled = NO;
-    [topBar addSubview:topTitleLabel];
-
-    accentPillButton = [UIButton buttonWithType:UIButtonTypeCustom];
-    accentPillButton.frame = CGRectMake(menuWidth - 14 - 34, (topHeight - 22) / 2, 34, 22);
-    accentPillButton.backgroundColor = self.panelAccentColor;
-    accentPillButton.layer.cornerRadius = 11;
-    [accentPillButton addTarget:self action:@selector(didTapAccentPill:) forControlEvents:UIControlEventTouchUpInside];
-    [topBar addSubview:accentPillButton];
-
-    UIView *topLine = [[UIView alloc] initWithFrame:CGRectMake(0, topHeight - 0.5, menuWidth, 0.5)];
-    topLine.backgroundColor = flkLine();
-    topLine.userInteractionEnabled = NO;
-    [menuContainer addSubview:topLine];
-
-    self.sidebarScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, topHeight, sidebarWidth, menuHeight - topHeight)];
+    self.sidebarScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, kTopH, kSidebarW, kMenuH - kTopH - 26)];
     self.sidebarScroll.showsVerticalScrollIndicator = NO;
-    self.sidebarScroll.backgroundColor = flkSidebar();
     [menuContainer addSubview:self.sidebarScroll];
 
     sidebarView = [[UIView alloc] initWithFrame:CGRectZero];
     [self.sidebarScroll addSubview:sidebarView];
 
-    contentView = [[UIView alloc] initWithFrame:CGRectMake(sidebarWidth, topHeight, menuWidth - sidebarWidth, menuHeight - topHeight)];
-    contentView.backgroundColor = flkBg();
+    contentView = [[UIView alloc] initWithFrame:CGRectMake(kSidebarW, kTopH, kMenuW - kSidebarW, kMenuH - kTopH)];
     [menuContainer addSubview:contentView];
 
-    UIView *divider = [[UIView alloc] initWithFrame:CGRectMake(sidebarWidth - 0.5, topHeight, 0.5, menuHeight - topHeight)];
-    divider.backgroundColor = flkLine();
-    [menuContainer addSubview:divider];
+    dividerView = [[UIView alloc] initWithFrame:CGRectMake(kSidebarW - 0.5, kTopH, 0.5, kMenuH - kTopH)];
+    dividerView.userInteractionEnabled = NO;
+    [menuContainer addSubview:dividerView];
 
-    [self buildSidebar];
-    [self updateContentView];
-    [self updateTopTitle];
+    sidebarFooterView = [[UIView alloc] initWithFrame:CGRectMake(0, kMenuH - 26, kSidebarW, 26)];
+    sidebarFooterView.userInteractionEnabled = NO;
+    [menuContainer addSubview:sidebarFooterView];
+
+    sidebarFooterLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, kMenuH - 26, kSidebarW - 24, 26)];
+    sidebarFooterLabel.font = fontRegular ? [fontRegular fontWithSize:11] : [UIFont systemFontOfSize:11];
+    sidebarFooterLabel.text = @"Didier Xit 1.0";
+    [menuContainer addSubview:sidebarFooterLabel];
+
+    [self applyTheme];
+}
+
+- (void)applyTheme {
+    menuContainer.backgroundColor = flkColor();
+    menuContainer.layer.borderColor = flkLine().CGColor;
+    topBarView.backgroundColor = flkColor();
+    topLineView.backgroundColor = flkLine();
+    self.sidebarScroll.backgroundColor = flkSidebar();
+    contentView.backgroundColor = flkBg();
+    dividerView.backgroundColor = flkLine();
+    sidebarFooterView.backgroundColor = flkSidebar();
+    sidebarFooterLabel.textColor = flkSub();
+    [self buildTopBar];
+    [self reloadAllViews];
+}
+
+- (UIImage *)sunImageWithColor:(UIColor *)color {
+    UIGraphicsImageRendererFormat *fmt = [UIGraphicsImageRendererFormat defaultFormat];
+    fmt.opaque = NO;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(16, 16) format:fmt];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        CGContextRef c = ctx.CGContext;
+        CGContextSetStrokeColorWithColor(c, color.CGColor);
+        CGContextSetFillColorWithColor(c, color.CGColor);
+        CGContextSetLineWidth(c, 1.6);
+        CGContextSetLineCap(c, kCGLineCapRound);
+        CGContextFillEllipseInRect(c, CGRectMake(5.2, 5.2, 5.6, 5.6));
+        for (int i = 0; i < 8; i++) {
+            CGFloat a = i * M_PI / 4.0;
+            CGContextMoveToPoint(c, 8 + cos(a) * 5.4, 8 + sin(a) * 5.4);
+            CGContextAddLineToPoint(c, 8 + cos(a) * 7.3, 8 + sin(a) * 7.3);
+        }
+        CGContextStrokePath(c);
+    }];
+}
+
+- (UIImage *)moonImageWithColor:(UIColor *)color {
+    UIGraphicsImageRendererFormat *fmt = [UIGraphicsImageRendererFormat defaultFormat];
+    fmt.opaque = NO;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(16, 16) format:fmt];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        CGContextRef c = ctx.CGContext;
+        CGContextSetFillColorWithColor(c, color.CGColor);
+        CGContextFillEllipseInRect(c, CGRectMake(2.4, 2.4, 11.2, 11.2));
+        CGContextSetBlendMode(c, kCGBlendModeClear);
+        CGContextFillEllipseInRect(c, CGRectMake(6.0, 1.0, 9.6, 9.6));
+        CGContextSetBlendMode(c, kCGBlendModeNormal);
+    }];
+}
+
+- (void)buildTopBar {
+    for (UIView *sub in topBarView.subviews) {
+        [sub removeFromSuperview];
+    }
+
+    NSArray<UIColor *> *dotColors = @[
+        [UIColor colorWithRed:1.0 green:0.27 blue:0.25 alpha:1.0],
+        [UIColor colorWithRed:1.0 green:0.72 blue:0.16 alpha:1.0],
+        [UIColor colorWithRed:0.16 green:0.78 blue:0.24 alpha:1.0]
+    ];
+    for (int i = 0; i < 3; i++) {
+        UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(18 + i * 21, (kTopH - 12) / 2, 12, 12)];
+        dot.backgroundColor = dotColors[i];
+        dot.layer.cornerRadius = 6;
+        dot.userInteractionEnabled = NO;
+        [topBarView addSubview:dot];
+    }
+
+    topTitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(88, 0, kMenuW - 176, kTopH)];
+    topTitleLabel.textAlignment = NSTextAlignmentCenter;
+    topTitleLabel.userInteractionEnabled = NO;
+    [topBarView addSubview:topTitleLabel];
+
+    CGFloat tw = 64, th = 30;
+    themeToggleView = [[UIView alloc] initWithFrame:CGRectMake(kMenuW - 18 - tw, (kTopH - th) / 2, tw, th)];
+    themeToggleView.backgroundColor = flkSegBg();
+    themeToggleView.layer.cornerRadius = th / 2;
+    [topBarView addSubview:themeToggleView];
+
+    CGFloat circle = 24;
+    for (int i = 0; i < 2; i++) {
+        BOOL isSun = (i == 0);
+        BOOL active = isSun ? gLightTheme : !gLightTheme;
+
+        UIView *halo = [[UIView alloc] initWithFrame:CGRectMake((tw / 2 - circle) / 2 + i * (tw / 2), (th - circle) / 2, circle, circle)];
+        halo.backgroundColor = active ? self.panelAccentColor : UIColor.clearColor;
+        halo.layer.cornerRadius = circle / 2;
+        halo.userInteractionEnabled = NO;
+        [themeToggleView addSubview:halo];
+
+        UIColor *iconColor = active ? UIColor.whiteColor : flkSub();
+        UIImage *img = isSun ? [self sunImageWithColor:iconColor] : [self moonImageWithColor:iconColor];
+        UIImageView *iv = [[UIImageView alloc] initWithImage:img];
+        iv.frame = CGRectMake(0, 0, 16, 16);
+        iv.center = CGPointMake(circle / 2, circle / 2);
+        iv.contentMode = UIViewContentModeScaleAspectFit;
+        iv.userInteractionEnabled = NO;
+        [halo addSubview:iv];
+
+        UIButton *btn = [UIButton buttonWithType:UIButtonTypeCustom];
+        btn.frame = CGRectMake(i * (tw / 2), 0, tw / 2, th);
+        btn.backgroundColor = UIColor.clearColor;
+        btn.tag = i;
+        [btn addTarget:self action:@selector(didTapThemeButton:) forControlEvents:UIControlEventTouchUpInside];
+        [themeToggleView addSubview:btn];
+    }
+}
+
+- (void)didTapThemeButton:(UIButton *)sender {
+    BOOL wantLight = (sender.tag == 0);
+    if (wantLight == gLightTheme) return;
+    gLightTheme = wantLight;
+    [self applyTheme];
+    [self saveSettings];
 }
 
 - (void)buildSidebar {
@@ -682,37 +796,60 @@ NSArray<UIColor *> *colorValues = @[
     NSArray<UIImage *> *tabIcons = @[iconEye, iconAimbot, iconWeapon, iconMisc, iconSettings, iconAccount, iconVersion];
 
     CGFloat width = self.sidebarScroll.bounds.size.width;
-    CGFloat itemHeight = 34, spacing = 4, sideInset = 8, topInset = 10;
+    CGFloat itemHeight = 40, spacing = 2, sideInset = 8, topInset = 8, headerHeight = 30;
     CGFloat itemWidth = width - sideInset * 2;
-    UIFont *regularFont = fontRegular ?: [UIFont systemFontOfSize:13];
-    UIFont *activeFont = fontSemiBold ? [fontSemiBold fontWithSize:13] : [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    UIFont *regularFont = fontRegular ? [fontRegular fontWithSize:15] : [UIFont systemFontOfSize:15];
+    UIFont *activeFont = fontSemiBold ? [fontSemiBold fontWithSize:15] : [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    UIFont *groupFont = fontSemiBold ? [fontSemiBold fontWithSize:13] : [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+
+    NSArray<NSNumber *> *headerAt = @[@0, @4];
+    NSArray<NSString *> *headerTitles = @[@"Features", @"General"];
+
+    CGFloat cursor = topInset;
 
     for (int i = 0; i < (int)tabTitles.count; i++) {
+        NSUInteger hIdx = [headerAt indexOfObject:@(i)];
+        if (hIdx != NSNotFound) {
+            UILabel *groupLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, cursor + 8, width - 24, 16)];
+            groupLabel.font = groupFont;
+            groupLabel.textColor = flkSub();
+            groupLabel.text = headerTitles[hIdx];
+            [sidebarView addSubview:groupLabel];
+            cursor += headerHeight;
+        }
+
         BOOL selected = (i == (int)currentTab);
 
-        UIView *tabItem = [[UIView alloc] initWithFrame:CGRectMake(0, topInset + i * (itemHeight + spacing), width, itemHeight)];
+        UIView *tabItem = [[UIView alloc] initWithFrame:CGRectMake(0, cursor, width, itemHeight)];
         tabItem.tag = 1000 + i;
 
         UIView *bg = [[UIView alloc] initWithFrame:CGRectMake(sideInset, 0, itemWidth, itemHeight)];
         bg.tag = 2000;
-        bg.backgroundColor = selected ? [self.panelAccentColor colorWithAlphaComponent:0.20] : UIColor.clearColor;
-        bg.layer.cornerRadius = 8;
+        bg.backgroundColor = selected ? flkActiveRow() : UIColor.clearColor;
+        bg.layer.cornerRadius = 12;
         bg.userInteractionEnabled = NO;
         [tabItem addSubview:bg];
 
-        UIImageView *iconView = [[UIImageView alloc] initWithFrame:CGRectMake(10, (itemHeight - 16) / 2, 16, 16)];
+        CGFloat boxSize = 30;
+        UIView *iconBox = [[UIView alloc] initWithFrame:CGRectMake(7, (itemHeight - boxSize) / 2, boxSize, boxSize)];
+        iconBox.backgroundColor = selected ? self.panelAccentColor : flkIconBox();
+        iconBox.layer.cornerRadius = 9;
+        iconBox.userInteractionEnabled = NO;
+        [bg addSubview:iconBox];
+
+        UIImageView *iconView = [[UIImageView alloc] initWithFrame:CGRectMake((boxSize - 16) / 2, (boxSize - 16) / 2, 16, 16)];
         iconView.tag = 3000;
         iconView.contentMode = UIViewContentModeScaleAspectFit;
         UIImage *iconImage = (i < (int)tabIcons.count) ? tabIcons[i] : nil;
         if (iconImage) {
             iconView.image = [iconImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
         }
-        iconView.tintColor = selected ? self.panelAccentColor : flkSub();
-        [bg addSubview:iconView];
+        iconView.tintColor = selected ? UIColor.whiteColor : flkIconIdle();
+        [iconBox addSubview:iconView];
 
-        UILabel *rowLabel = [[UILabel alloc] initWithFrame:CGRectMake(34, 0, itemWidth - 42, itemHeight)];
+        UILabel *rowLabel = [[UILabel alloc] initWithFrame:CGRectMake(7 + boxSize + 10, 0, itemWidth - (7 + boxSize + 10) - 8, itemHeight)];
         rowLabel.font = selected ? activeFont : regularFont;
-        rowLabel.textColor = selected ? flkText() : flkSub();
+        rowLabel.textColor = selected ? flkText() : flkSideText();
         rowLabel.text = tabTitles[i];
         rowLabel.tag = 4000;
         [bg addSubview:rowLabel];
@@ -724,9 +861,10 @@ NSArray<UIColor *> *colorValues = @[
         [tabItem addSubview:tap];
 
         [sidebarView addSubview:tabItem];
+        cursor += itemHeight + spacing;
     }
 
-    CGFloat totalHeight = topInset + tabTitles.count * (itemHeight + spacing) + topInset;
+    CGFloat totalHeight = cursor + topInset;
     sidebarView.frame = CGRectMake(0, 0, width, totalHeight);
     self.sidebarScroll.contentSize = CGSizeMake(width, totalHeight);
 }
@@ -741,15 +879,6 @@ NSArray<UIColor *> *colorValues = @[
     [self updateTopTitle];
 }
 
-- (void)didTapAccentPill:(UIButton *)sender {
-    if (colorValues.count == 0) return;
-    selectedColorIndex = (selectedColorIndex + 1) % (int)colorValues.count;
-    self.panelAccentColor = colorValues[selectedColorIndex];
-    panelAccentColor = self.panelAccentColor;
-    accentPillButton.backgroundColor = self.panelAccentColor;
-    [self reloadAllViews];
-}
-
 - (void)reloadAllViews {
     if (aimbotView) { [aimbotView removeFromSuperview]; aimbotView = nil; }
     if (visualsView) { [visualsView removeFromSuperview]; visualsView = nil; }
@@ -758,8 +887,9 @@ NSArray<UIColor *> *colorValues = @[
     if (settingsView) { [settingsView removeFromSuperview]; settingsView = nil; }
     if (accountView) { [accountView removeFromSuperview]; accountView = nil; }
     if (versionView) { [versionView removeFromSuperview]; versionView = nil; }
+    gDimRows = [NSMutableArray array];
 
-    accentPillButton.backgroundColor = self.panelAccentColor;
+    [self buildTopBar];
     [self buildSidebar];
     [self updateContentView];
     [self updateTopTitle];
@@ -780,10 +910,23 @@ NSArray<UIColor *> *colorValues = @[
 
 - (void)updateTopTitle {
     if (!topTitleLabel) return;
-    topTitleLabel.text = [NSString stringWithFormat:@"%s — %@", PanelTitle(), [self titleForCurrentTab]];
+    NSString *name = [NSString stringWithUTF8String:PanelTitle()];
+    NSString *tab = [self titleForCurrentTab];
+    NSString *full = [NSString stringWithFormat:@"%@ — %@", name, tab];
+
+    UIFont *nameFont = fontSemiBold ? [fontSemiBold fontWithSize:16] : [UIFont systemFontOfSize:16 weight:UIFontWeightBold];
+    UIFont *tabFont = fontRegular ? [fontRegular fontWithSize:16] : [UIFont systemFontOfSize:16];
+
+    NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:full];
+    NSRange nameRange = NSMakeRange(0, name.length);
+    NSRange tailRange = NSMakeRange(name.length, full.length - name.length);
+    [attr addAttributes:@{NSFontAttributeName: nameFont, NSForegroundColorAttributeName: flkText()} range:nameRange];
+    [attr addAttributes:@{NSFontAttributeName: tabFont, NSForegroundColorAttributeName: flkSub()} range:tailRange];
+    topTitleLabel.attributedText = attr;
 }
 
 - (void)_handleTapGesture:(UIGestureRecognizer *)gesture {
+    if (themeToggleView && CGRectContainsPoint(themeToggleView.frame, [gesture locationInView:topBarView])) return;
     void (^block)(void) = objc_getAssociatedObject(gesture, "headerCallback");
     if (block) block();
 }
@@ -844,15 +987,15 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
         }
     }
 
-    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(18, 16, contentView.bounds.size.width - 36, 54)];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(18, 14, contentView.bounds.size.width - 36, 36)];
     header.tag = 9999;
     header.backgroundColor = UIColor.clearColor;
     [contentView addSubview:header];
 
-    UIFont *headingFont = fontSemiBold ? [fontSemiBold fontWithSize:22] : [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
-    UIFont *subFont = fontRegular ? [fontRegular fontWithSize:12] : [UIFont systemFontOfSize:12];
+    UIFont *headingFont = fontSemiBold ? [fontSemiBold fontWithSize:23] : [UIFont systemFontOfSize:23 weight:UIFontWeightBold];
+    UIFont *subFont = fontRegular ? [fontRegular fontWithSize:13] : [UIFont systemFontOfSize:13];
 
-    UILabel *heading = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, header.bounds.size.width, 28)];
+    UILabel *heading = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, header.bounds.size.width - 130, 36)];
     heading.font = headingFont;
     heading.textColor = flkText();
     heading.text = [self titleForCurrentTab];
@@ -870,14 +1013,15 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     }
 
     if (optionCount > 0) {
-        UILabel *subtitle = [[UILabel alloc] initWithFrame:CGRectMake(0, 30, header.bounds.size.width, 16)];
+        UILabel *subtitle = [[UILabel alloc] initWithFrame:CGRectMake(header.bounds.size.width - 130, 0, 130, 36)];
         subtitle.font = subFont;
         subtitle.textColor = flkSub();
+        subtitle.textAlignment = NSTextAlignmentRight;
         subtitle.text = optionCount == 1 ? @"1 option" : [NSString stringWithFormat:@"%d options", optionCount];
         [header addSubview:subtitle];
     }
 
-    CGFloat startY = 16 + 54 + 6;
+    CGFloat startY = 14 + 36 + 8;
     CGRect contentFrame = CGRectMake(0, startY, contentView.bounds.size.width, contentView.bounds.size.height - startY);
 
     switch (currentTab) {
@@ -1006,13 +1150,46 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
 - (void)addSectionHeaderTo:(UIView *)parent
                        atY:(CGFloat *)currentY
                   withText:(NSString *)text {
-    UIFont *headerFont = fontSemiBold ? [fontSemiBold fontWithSize:11] : [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
-    UILabel *headerLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, *currentY, parent.bounds.size.width, 18)];
+    UIFont *headerFont = fontSemiBold ? [fontSemiBold fontWithSize:13] : [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    UILabel *headerLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, *currentY + 4, parent.bounds.size.width, 18)];
     headerLabel.font = headerFont;
     headerLabel.textColor = flkSub();
-    headerLabel.text = [text uppercaseString];
+    headerLabel.text = text;
     [parent addSubview:headerLabel];
-    *currentY += 24;
+    *currentY += 30;
+}
+
+- (void)registerDimView:(UIView *)view useColor:(BOOL)useColor {
+    if (!gDimProvider) return;
+    BOOL (^provider)(void) = gDimProvider;
+    objc_setAssociatedObject(view, "dimProvider", provider, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    objc_setAssociatedObject(view, "dimUseColor", @(useColor), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!gDimRows) gDimRows = [NSMutableArray array];
+    [gDimRows addObject:view];
+    [self applyDimNowTo:view];
+}
+
+- (void)applyDimNowTo:(UIView *)view {
+    BOOL (^provider)(void) = objc_getAssociatedObject(view, "dimProvider");
+    if (!provider) return;
+    BOOL enabled = provider();
+    BOOL useColor = [objc_getAssociatedObject(view, "dimUseColor") boolValue];
+    if (useColor && [view isKindOfClass:[UILabel class]]) {
+        ((UILabel *)view).textColor = enabled ? flkText() : flkDim();
+    } else {
+        view.alpha = enabled ? 1.0 : 0.4;
+    }
+}
+
+- (void)refreshDimRows {
+    if (!gDimRows) return;
+    NSMutableArray *alive = [NSMutableArray array];
+    for (UIView *v in gDimRows) {
+        if (!v.window) continue;
+        [alive addObject:v];
+        [self applyDimNowTo:v];
+    }
+    gDimRows = alive;
 }
 
 - (void)addCheckboxTo:(UIView *)parent
@@ -1021,10 +1198,10 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
           enabledRef:(BOOL *)enabledRef
            isWarning:(BOOL)isWarning {
 
-    CGFloat rowHeight = 42;
-    CGFloat switchWidth = 42;
-    CGFloat switchHeight = 26;
-    CGFloat knobSize = 20;
+    CGFloat rowHeight = 46;
+    CGFloat switchWidth = 50;
+    CGFloat switchHeight = 28;
+    CGFloat knobSize = 22;
 
     UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, *currentY, parent.bounds.size.width, rowHeight)];
     row.backgroundColor = UIColor.clearColor;
@@ -1051,21 +1228,26 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
         warningReserve = 22;
     }
 
-    UILabel *rowLabel = [[UILabel alloc] initWithFrame:CGRectMake(labelX, 0, rowWidth - switchWidth - 24 - warningReserve, rowHeight)];
+    UILabel *rowLabel = [[UILabel alloc] initWithFrame:CGRectMake(labelX, 0, rowWidth - switchWidth - 20 - warningReserve, rowHeight)];
     rowLabel.text = text;
     rowLabel.textColor = flkText();
-    rowLabel.font = fontRegular ?: [UIFont systemFontOfSize:14];
+    rowLabel.font = fontRegular ? [fontRegular fontWithSize:15] : [UIFont systemFontOfSize:15];
     [row addSubview:rowLabel];
+    [self registerDimView:rowLabel useColor:YES];
 
     UIView *track = [[UIView alloc] initWithFrame:CGRectMake(rowWidth - switchWidth, (rowHeight - switchHeight) / 2, switchWidth, switchHeight)];
-    track.backgroundColor = *enabledRef ? self.panelAccentColor : flkTrack();
+    track.backgroundColor = gLightTheme ? flkRGB(214, 214, 221) : flkRGB(52, 52, 58);
     track.layer.cornerRadius = switchHeight / 2;
     track.userInteractionEnabled = NO;
     [row addSubview:track];
 
     UIView *knob = [[UIView alloc] initWithFrame:CGRectMake(*enabledRef ? (switchWidth - knobSize - 3) : 3, 3, knobSize, knobSize)];
-    knob.backgroundColor = flkText();
+    knob.backgroundColor = UIColor.whiteColor;
     knob.layer.cornerRadius = knobSize / 2;
+    knob.layer.shadowColor = UIColor.blackColor.CGColor;
+    knob.layer.shadowOpacity = 0.25;
+    knob.layer.shadowRadius = 2;
+    knob.layer.shadowOffset = CGSizeMake(0, 1);
     knob.userInteractionEnabled = NO;
     [track addSubview:knob];
 
@@ -1082,9 +1264,9 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
         }
 
         [UIView animateWithDuration:0.2 animations:^{
-            track.backgroundColor = newValue ? self.panelAccentColor : flkTrack();
             knob.frame = CGRectMake(newValue ? (switchWidth - knobSize - 3) : 3, 3, knobSize, knobSize);
         }];
+        [self refreshDimRows];
     }] forControlEvents:UIControlEventTouchUpInside];
     [row addSubview:toggle];
 
@@ -1103,28 +1285,28 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
                      text:(NSString *)text
               actionBlock:(void (^)(void))action {
 
-    CGFloat height = 40;
+    CGFloat height = 46;
     CGFloat width = parent.bounds.size.width;
 
     UIView *button = [[UIView alloc] initWithFrame:CGRectMake(0, *currentY, width, height)];
     button.backgroundColor = flkCard();
-    button.layer.cornerRadius = 10;
+    button.layer.cornerRadius = 12;
     button.clipsToBounds = YES;
     [parent addSubview:button];
 
-    CGFloat iconSize = 16;
+    CGFloat iconSize = 18;
     if (icon) {
         UIImageView *iconView = [[UIImageView alloc] initWithImage:[icon imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
         iconView.tintColor = iconTint ?: self.panelAccentColor;
-        iconView.frame = CGRectMake(12, (height - iconSize) / 2, iconSize, iconSize);
+        iconView.frame = CGRectMake(14, (height - iconSize) / 2, iconSize, iconSize);
         iconView.contentMode = UIViewContentModeScaleAspectFit;
         [button addSubview:iconView];
     }
 
-    UILabel *buttonLabel = [[UILabel alloc] initWithFrame:CGRectMake(12 + iconSize + 8, 0, width - (12 + iconSize + 8 + 32), height)];
+    UILabel *buttonLabel = [[UILabel alloc] initWithFrame:CGRectMake(14 + iconSize + 10, 0, width - (14 + iconSize + 10 + 32), height)];
     buttonLabel.text = text;
     buttonLabel.textColor = flkText();
-    buttonLabel.font = fontRegular ?: [UIFont systemFontOfSize:14];
+    buttonLabel.font = fontRegular ? [fontRegular fontWithSize:15] : [UIFont systemFontOfSize:15];
     [button addSubview:buttonLabel];
 
     UIButton *tapBtn = [[UIButton alloc] initWithFrame:button.bounds];
@@ -1181,6 +1363,57 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     *currentY += height + 8;
 }
 
+- (void)addInfoRowTo:(UIView *)parent
+                 atY:(CGFloat *)currentY
+               title:(NSString *)titleText
+               value:(NSString *)valueText
+              action:(void (^)(void))action {
+
+    CGFloat rowHeight = 46;
+    CGFloat width = parent.bounds.size.width;
+
+    UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, *currentY, width, rowHeight)];
+    row.backgroundColor = UIColor.clearColor;
+    [parent addSubview:row];
+
+    UIFont *titleFont = fontRegular ? [fontRegular fontWithSize:15] : [UIFont systemFontOfSize:15];
+    UIFont *valueFont = action
+        ? (fontSemiBold ? [fontSemiBold fontWithSize:14] : [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold])
+        : (fontRegular ? [fontRegular fontWithSize:14] : [UIFont systemFontOfSize:14]);
+
+    UILabel *t = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, width * 0.42, rowHeight)];
+    t.text = titleText;
+    t.font = titleFont;
+    t.textColor = flkText();
+    [row addSubview:t];
+
+    UILabel *v = [[UILabel alloc] initWithFrame:CGRectMake(width * 0.42, 0, width * 0.58, rowHeight)];
+    v.text = valueText;
+    v.textAlignment = NSTextAlignmentRight;
+    v.font = valueFont;
+    v.textColor = action ? self.panelAccentColor : flkSub();
+    v.adjustsFontSizeToFitWidth = YES;
+    v.minimumScaleFactor = 0.75;
+    [row addSubview:v];
+
+    if (action) {
+        UIButton *tap = [UIButton buttonWithType:UIButtonTypeCustom];
+        tap.frame = row.bounds;
+        tap.backgroundColor = UIColor.clearColor;
+        [tap addAction:[UIAction actionWithHandler:^(__kindof UIAction * _Nonnull _) {
+            action();
+        }] forControlEvents:UIControlEventTouchUpInside];
+        [row addSubview:tap];
+    }
+
+    UIView *line = [[UIView alloc] initWithFrame:CGRectMake(0, rowHeight - 0.5, width, 0.5)];
+    line.backgroundColor = flkLine();
+    line.userInteractionEnabled = NO;
+    [row addSubview:line];
+
+    *currentY += rowHeight;
+}
+
 - (void)addSliderTo:(UIView *)parent
                atY:(CGFloat *)currentY
           withText:(NSString *)text
@@ -1191,18 +1424,20 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
 
     CGFloat sliderWidth = parent.bounds.size.width;
     CGFloat sliderHeight = 34;
-    CGFloat thumbRadius = 8.0;
-    CGFloat trackHeight = 4.0;
+    CGFloat thumbRadius = 9.0;
+    CGFloat trackHeight = 5.0;
 
-    UILabel *sliderLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, *currentY, sliderWidth, 20)];
-    sliderLabel.font = fontRegular ?: [UIFont systemFontOfSize:14];
+    UILabel *sliderLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, *currentY, sliderWidth, 22)];
+    sliderLabel.font = fontRegular ? [fontRegular fontWithSize:15] : [UIFont systemFontOfSize:15];
     sliderLabel.textColor = flkText();
     [parent addSubview:sliderLabel];
-    *currentY += 22;
+    [self registerDimView:sliderLabel useColor:NO];
+    *currentY += 24;
 
     UIView *sliderContainer = [[UIView alloc] initWithFrame:CGRectMake(0, *currentY, sliderWidth, sliderHeight)];
     sliderContainer.backgroundColor = UIColor.clearColor;
     [parent addSubview:sliderContainer];
+    [self registerDimView:sliderContainer useColor:NO];
 
     UIView *track = [[UIView alloc] initWithFrame:CGRectMake(thumbRadius, sliderHeight / 2 - trackHeight / 2, sliderWidth - thumbRadius * 2, trackHeight)];
     track.backgroundColor = flkTrack();
@@ -1296,26 +1531,28 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
           hasWarning:(NSArray<NSNumber *> *)warnings
               action:(void (^)(int newIndex))onSelect {
 
-    CGFloat padding = 0, rowHeight = 38, spacing = 4, titleHeight = 18;
+    CGFloat padding = 0, rowHeight = 44, spacing = 4, titleHeight = 18;
     CGFloat width = parent.bounds.size.width;
 
     UILabel *titleLabel = [[UILabel alloc] initWithFrame:CGRectMake(padding, *currentY, width, titleHeight)];
     titleLabel.text = title;
     titleLabel.textColor = flkSub();
-    titleLabel.font = fontRegular ? [fontRegular fontWithSize:12] : [UIFont systemFontOfSize:12];
+    titleLabel.font = fontRegular ? [fontRegular fontWithSize:13] : [UIFont systemFontOfSize:13];
     [parent addSubview:titleLabel];
+    [self registerDimView:titleLabel useColor:NO];
     *currentY += titleHeight + spacing;
 
     UIView *container = [[UIView alloc] initWithFrame:CGRectMake(padding, *currentY, width, rowHeight)];
     container.backgroundColor = flkCard();
-    container.layer.cornerRadius = 9;
+    container.layer.cornerRadius = 12;
     container.clipsToBounds = YES;
     [parent addSubview:container];
+    [self registerDimView:container useColor:NO];
 
     BOOL hasWarn = [warnings[*selectedIndex] boolValue];
     CGFloat iconSize = 16;
-    CGFloat iconPadding = 10;
-    CGFloat labelStartX = hasWarn ? (iconPadding + iconSize + 6) : 12;
+    CGFloat iconPadding = 14;
+    CGFloat labelStartX = hasWarn ? (iconPadding + iconSize + 6) : 14;
 
     UIImageView *warnIcon = nil;
     if (hasWarn) {
@@ -1331,17 +1568,17 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
         [warnIcon addGestureRecognizer:longPress];
     }
 
-    UILabel *comboLabel = [[UILabel alloc] initWithFrame:CGRectMake(labelStartX, 0, width - labelStartX - 36, rowHeight)];
+    UILabel *comboLabel = [[UILabel alloc] initWithFrame:CGRectMake(labelStartX, 0, width - labelStartX - 40, rowHeight)];
     comboLabel.text = options[*selectedIndex];
     comboLabel.textColor = flkText();
-    comboLabel.font = fontRegular ?: [UIFont systemFontOfSize:14];
+    comboLabel.font = fontRegular ? [fontRegular fontWithSize:15] : [UIFont systemFontOfSize:15];
     comboLabel.tag = 9001;
     comboLabel.userInteractionEnabled = NO;
     [container addSubview:comboLabel];
 
     UIImageView *arrowIcon = [[UIImageView alloc] initWithImage:[arrowDown imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
     arrowIcon.tintColor = self.panelAccentColor;
-    arrowIcon.frame = CGRectMake(width - 26, (rowHeight - 16) / 2, 16, 16);
+    arrowIcon.frame = CGRectMake(width - 30, (rowHeight - 16) / 2, 16, 16);
     arrowIcon.contentMode = UIViewContentModeScaleAspectFit;
     arrowIcon.tag = 9003;
     arrowIcon.userInteractionEnabled = NO;
@@ -1362,7 +1599,7 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
         overlay._xR3mZ28JqU1o = @[container];
     }
 
-    CGFloat itemHeight = 36;
+    CGFloat itemHeight = 42;
     CGFloat dropdownHeight = options.count * itemHeight;
     CGFloat maxVisibleHeight = 4 * itemHeight;
     __block BOOL dropdownShouldOpenUp = NO;
@@ -1381,9 +1618,9 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
         UIButton *item = [[UIButton alloc] initWithFrame:CGRectMake(0, i * itemHeight, width, itemHeight)];
         [item setTitle:options[i] forState:UIControlStateNormal];
         [item setTitleColor:flkText() forState:UIControlStateNormal];
-        item.titleLabel.font = fontRegular ?: [UIFont systemFontOfSize:14];
+        item.titleLabel.font = fontRegular ? [fontRegular fontWithSize:15] : [UIFont systemFontOfSize:15];
         item.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-        item.titleEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 0);
+        item.titleEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 0);
         item.backgroundColor = [UIColor clearColor];
 
         if ([warnings[i] boolValue]) {
@@ -1408,7 +1645,7 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
         [itemButtons addObject:item];
 
         if (i < (int)options.count - 1) {
-            UIView *divider = [[UIView alloc] initWithFrame:CGRectMake(12, (i + 1) * itemHeight - 0.5, width - 24, 0.5)];
+            UIView *divider = [[UIView alloc] initWithFrame:CGRectMake(14, (i + 1) * itemHeight - 0.5, width - 28, 0.5)];
             divider.backgroundColor = flkLine();
             [scrollView addSubview:divider];
         }
@@ -1416,7 +1653,7 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
 
     UIView *scrollContainer = [[UIView alloc] initWithFrame:CGRectZero];
     scrollContainer.clipsToBounds = YES;
-    scrollContainer.layer.cornerRadius = 9;
+    scrollContainer.layer.cornerRadius = 12;
     scrollContainer.backgroundColor = scrollView.backgroundColor;
     scrollContainer.alpha = 0.0;
     [scrollContainer addSubview:scrollView];
@@ -1579,24 +1816,13 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
 
     CGFloat y = 0;
 
-    struct {
-        NSString *key;
-        BOOL *ref;
-    } checkboxSettings[] = {
-        { ENCRYPT_NS("Aimbot"), &Aimbot },
-        { ENCRYPT_NS("Show FOV Circle"), &Fov },
-        { ENCRYPT_NS("Ignore Bots"), &IgnoreBots },
-        { ENCRYPT_NS("Ignore Knocked"), &IgnoreKnocked },
-        { ENCRYPT_NS("Only Visible"), &OnlyVisibleEnemies }
-    };
+    [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Aimbot")) enabledRef:&Aimbot isWarning:NO];
 
-    for (int i = 0; i < sizeof(checkboxSettings) / sizeof(checkboxSettings[0]); i++) {
-        [self addCheckboxTo:container
-                       atY:&y
-                  withText:LocalizedStringObjC(checkboxSettings[i].key)
-                enabledRef:checkboxSettings[i].ref
-                 isWarning:NO];
-    }
+    gDimProvider = ^BOOL { return Aimbot; };
+    [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Show FOV Circle")) enabledRef:&Fov isWarning:NO];
+    [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Ignore Bots")) enabledRef:&IgnoreBots isWarning:NO];
+    [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Ignore Knocked")) enabledRef:&IgnoreKnocked isWarning:NO];
+    [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Only Visible")) enabledRef:&OnlyVisibleEnemies isWarning:NO];
 
     y += 8;
     [self addSectionHeaderTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Targeting"))];
@@ -1665,6 +1891,8 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
                 onChange:nil];
     }
 
+    gDimProvider = nil;
+
     container.frame = CGRectMake(18, 0, parent.bounds.size.width - 36, y);
     scroll.contentSize = CGSizeMake(parent.bounds.size.width, y + 10);
 }
@@ -1683,14 +1911,16 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
 
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Enable")) enabledRef:&enableESP isWarning:NO];
 
-    y += 10;
+    y += 4;
     [self addSectionHeaderTo:container atY:&y withText:@"Draw"];
+    gDimProvider = ^BOOL { return enableESP; };
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Boxes")) enabledRef:&ESPBox isWarning:NO];
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Lines")) enabledRef:&ESPLine isWarning:NO];
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Name")) enabledRef:&ESPName isWarning:NO];
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Distance")) enabledRef:&ESPDistance isWarning:NO];
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Health")) enabledRef:&ESPHealth isWarning:NO];
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Skeleton")) enabledRef:&ESPSkeleton isWarning:NO];
+    gDimProvider = nil;
 
     container.frame = CGRectMake(18, 0, parent.bounds.size.width - 36, y);
     scroll.contentSize = CGSizeMake(parent.bounds.size.width, y + 10);
@@ -1840,9 +2070,29 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
                    if (ss) {
                        [ss resetSettingsToDefaults];
                        headerNeedsLanguageRefresh = YES;
-                       [ss reloadAllViews];
+                       [ss applyTheme];
                    }
                }];
+
+    y += 8;
+    [self addSectionHeaderTo:container atY:&y withText:@"About"];
+
+    NSString *gameVersion = (g_savedVersionName.size() > 0)
+        ? [NSString stringWithUTF8String:g_savedVersionName.c_str()]
+        : @"OB56";
+    NSString *productName = [NSString stringWithUTF8String:PanelTitle()];
+
+    [self addInfoRowTo:container atY:&y title:@"Creator" value:@"Didier Xit" action:nil];
+    [self addInfoRowTo:container atY:&y title:@"Game Version" value:gameVersion action:nil];
+    [self addInfoRowTo:container atY:&y title:@"Product" value:productName action:nil];
+    [self addInfoRowTo:container atY:&y title:@"Telegram" value:@"t.me/didierxit7" action:^{
+        NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:PanelChannel()]];
+        [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+    }];
+    [self addInfoRowTo:container atY:&y title:@"Group" value:@"t.me/primexios" action:^{
+        NSURL *url = [NSURL URLWithString:@"https://t.me/primexios"];
+        [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+    }];
 
     container.frame = CGRectMake(18, 0, parent.bounds.size.width - 36, y);
     scroll.contentSize = CGSizeMake(parent.bounds.size.width, y + 10);

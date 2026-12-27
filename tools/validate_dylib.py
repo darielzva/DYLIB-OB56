@@ -21,8 +21,8 @@ def validate(path):
     assert not any('curl' in d.lower() or 'dobby' in d.lower() for d in deps)
     forbidden=[b'api.monitecorporation.com',b'curl_easy_',b'NSURLSession',b'NSURLConnection',b'MoniteAPI-',b'SavedLoginKey',b'LastLoginFailed']
     for value in forbidden:assert value not in b,value
-    assert b.count(b'FF Panel 5656\0')==1
-    assert b.count(b'https://t.me/freefirefilesob56\0')==1
+    assert b.count(b'DIDIER XIT IOS - OB56\0')==1
+    assert b.count(b'https://t.me/didierxit7\0')==1
     mapping=json.loads((ROOT/'reports/ob56_mapping.json').read_text())
     header=(ROOT/'RequireESP/Offsets.hpp').read_text()
     for name,row in mapping['methods'].items():
