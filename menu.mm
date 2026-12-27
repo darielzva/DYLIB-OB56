@@ -1210,9 +1210,9 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     switch (currentTab) {
         case MenuTabVisuals:  optionCount = 8; break;
         case MenuTabAimbot:   optionCount = 12; break;
-        case MenuTabWeapon:   optionCount = 1; break;
-        case MenuTabMisc:     optionCount = 0; break;
-        case MenuTabSettings: optionCount = 5; break;
+        case MenuTabWeapon:   optionCount = 3; break;
+        case MenuTabMisc:     optionCount = 4; break;
+        case MenuTabSettings: optionCount = 4; break;
         case MenuTabAccount:  optionCount = 1; break;
         case MenuTabVersion:  optionCount = 0; break;
     }
@@ -2377,20 +2377,29 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
 
     gDimProvider = ^BOOL { return Aimbot; };
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Show FOV Circle")) enabledRef:&Fov isWarning:NO];
-    [self addColorPickerTo:container atY:&y withText:@"FOV Color" colorRef:fovColor withTitle:@"FOV color"];
-    [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Only Visible")) enabledRef:&OnlyVisibleEnemies isWarning:NO];
+    [self addColorPickerTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("FOV Color")) colorRef:fovColor withTitle:LocalizedStringObjC(ENCRYPT_NS("FOV Color"))];
 
     static int ignoreTypesIndex = 0;
-    ignoreTypesIndex = (IgnoreBots ? 1 : 0) + (IgnoreKnocked ? 2 : 0);
+    ignoreTypesIndex = (IgnoreBots ? 1 : 0) + (IgnoreKnocked ? 2 : 0) + (OnlyVisibleEnemies ? 4 : 0);
     [self addComboBoxTo:container
                    atY:&y
-             withTitle:@"Ignore Types"
-               options:@[@"None", @"Bots", @"Knocked", @"Bots + Knocked"]
+             withTitle:LocalizedStringObjC(ENCRYPT_NS("Ignore Types"))
+               options:@[
+                   LocalizedStringObjC(ENCRYPT_NS("None")),
+                   LocalizedStringObjC(ENCRYPT_NS("Bots")),
+                   LocalizedStringObjC(ENCRYPT_NS("Knocked")),
+                   LocalizedStringObjC(ENCRYPT_NS("Invisible")),
+                   LocalizedStringObjC(ENCRYPT_NS("Bots + Knocked")),
+                   LocalizedStringObjC(ENCRYPT_NS("Bots + Invisible")),
+                   LocalizedStringObjC(ENCRYPT_NS("Knocked + Invisible")),
+                   LocalizedStringObjC(ENCRYPT_NS("All"))
+               ]
          selectedIndex:&ignoreTypesIndex
-           hasWarning:@[@0, @0, @0, @0]
+           hasWarning:@[@0, @0, @0, @0, @0, @0, @0, @0]
                 action:^(int newIndex) {
-                    IgnoreBots = (newIndex == 1 || newIndex == 3);
-                    IgnoreKnocked = (newIndex == 2 || newIndex == 3);
+                    IgnoreBots = (newIndex & 1) != 0;
+                    IgnoreKnocked = (newIndex & 2) != 0;
+                    OnlyVisibleEnemies = (newIndex & 4) != 0;
                 }];
     y += 6;
 
@@ -2436,6 +2445,8 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
 
     y += 4;
     [self addSectionHeaderTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Aim Assist"))];
+
+    [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Silent Aim")) enabledRef:&SilentAim isWarning:NO];
 
     struct {
         NSString *key;
@@ -2488,11 +2499,11 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
     [self addEspCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Distance")) enabledRef:&ESPDistance colorRef:espDistanceColor colorName:@"Distance"];
     [self addEspCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Health")) enabledRef:&ESPHealth colorRef:espHealthColor colorName:@"Health"];
     [self addEspCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Skeleton")) enabledRef:&ESPSkeleton colorRef:espSkeletonColor colorName:@"Skeleton"];
-    [self addEspCheckboxTo:container atY:&y withText:@"Enemies Count" enabledRef:&ESPCount colorRef:espCountColor colorName:@"Count"];
+    [self addEspCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Enemies Count")) enabledRef:&ESPCount colorRef:espCountColor colorName:@"Count"];
     gDimProvider = nil;
 
     y += 6;
-    [self addSliderTo:container atY:&y withText:@"Count Size" valueRef:&espCountSize min:10.0f max:40.0f onChange:nil];
+    [self addSliderTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Count Size")) valueRef:&espCountSize min:10.0f max:40.0f onChange:nil];
 
     container.frame = CGRectMake(18, 0, parent.bounds.size.width - 36, y);
     scroll.contentSize = CGSizeMake(parent.bounds.size.width, y + 10);
@@ -2509,7 +2520,13 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
     [scroll addSubview:container];
 
     CGFloat y = 0;
+    [self addSectionHeaderTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Weapon"))];
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Fast Weapon Swap")) enabledRef:&swapweapon isWarning:NO];
+
+    y += 4;
+    [self addSectionHeaderTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Aim Assist"))];
+    [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Silent Aim")) enabledRef:&SilentAim isWarning:NO];
+    [self addSliderTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Aim Probability")) valueRef:&AimProb min:1.0f max:100.0f onChange:nil];
 
     y += 12;
     UILabel *note = [[UILabel alloc] initWithFrame:CGRectMake(0, y, container.bounds.size.width, 60)];
@@ -2524,6 +2541,7 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
 }
 
 - (void)buildMiscViewInto:(UIView *)parent startY:(CGFloat)startY {
+    __weak __typeof__(self) weakSelfMisc = self;
     UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, startY, parent.bounds.size.width, parent.bounds.size.height - startY)];
     scroll.backgroundColor = UIColor.clearColor;
     scroll.showsVerticalScrollIndicator = NO;
@@ -2534,12 +2552,44 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
     [scroll addSubview:container];
 
     CGFloat y = 0;
+    [self addSectionHeaderTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("General"))];
     [self addActionButtonTo:container
                        atY:&y
                   withIcon:iconRestore
                   iconTint:self.panelAccentColor
-                      text:@"Reset Guest"
+                      text:LocalizedStringObjC(ENCRYPT_NS("Reset Guest"))
                actionBlock:^{ PanelPresentGuestReset(self); }];
+    [self addActionButtonTo:container
+                       atY:&y
+                  withIcon:iconAccount
+                  iconTint:self.panelAccentColor
+                      text:LocalizedStringObjC(ENCRYPT_NS("Telegram Channel"))
+               actionBlock:^{ PanelOpenChannel(); }];
+
+    y += 4;
+    [self addSectionHeaderTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Configuration"))];
+    [self addActionButtonTo:container
+                       atY:&y
+                  withIcon:iconSave
+                  iconTint:self.panelAccentColor
+                      text:LocalizedStringObjC(ENCRYPT_NS("Save Changes"))
+               actionBlock:^{
+                   __strong __typeof__(weakSelfMisc) ss = weakSelfMisc;
+                   if (ss) [ss saveSettings];
+               }];
+    [self addActionButtonTo:container
+                       atY:&y
+                  withIcon:iconRestore
+                  iconTint:self.panelAccentColor
+                      text:LocalizedStringObjC(ENCRYPT_NS("Restore Defaults"))
+               actionBlock:^{
+                   __strong __typeof__(weakSelfMisc) ss = weakSelfMisc;
+                   if (ss) {
+                       [ss resetSettingsToDefaults];
+                       headerNeedsLanguageRefresh = YES;
+                       [ss applyTheme];
+                   }
+               }];
 
     y += 12;
     UILabel *note = [[UILabel alloc] initWithFrame:CGRectMake(0, y, container.bounds.size.width, 60)];
@@ -2592,27 +2642,7 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
                     }
                 }];
 
-    NSArray<NSString *> *colorNames = [self localizedColorNames];
-    NSMutableArray<NSNumber *> *colorWarnings = [NSMutableArray array];
-    for (NSUInteger i = 0; i < colorNames.count; i++) [colorWarnings addObject:@0];
-
-    [self addComboBoxTo:container
-                   atY:&y
-             withTitle:LocalizedStringObjC(ENCRYPT_NS("Theme Color"))
-               options:colorNames
-         selectedIndex:&selectedColorIndex
-           hasWarning:colorWarnings
-                action:^(int newIndex) {
-                    self.panelAccentColor = colorValues[newIndex];
-                    panelAccentColor = self.panelAccentColor;
-                    CGFloat cr, cg, cb, ca;
-                    [colorValues[newIndex] getRed:&cr green:&cg blue:&cb alpha:&ca];
-                    accentColor[0] = (float)cr; accentColor[1] = (float)cg; accentColor[2] = (float)cb; accentColor[3] = (float)ca;
-                    __strong __typeof__(weakSelfOutside) ss = weakSelfOutside;
-                    if (ss) [ss reloadAllViews];
-                }];
-
-    [self addColorPickerTo:container atY:&y withText:@"Accent Color" colorRef:accentColor withTitle:@"Accent color"];
+    [self addColorPickerTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Accent Color")) colorRef:accentColor withTitle:LocalizedStringObjC(ENCRYPT_NS("Accent Color"))];
 
     y += 10;
     [self addSliderTo:container
@@ -2651,39 +2681,52 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
                    }
                }];
 
-    y += 8;
-    [self addSectionHeaderTo:container atY:&y withText:@"About"];
-
-    NSString *gameVersion = (g_savedVersionName.size() > 0)
-        ? [NSString stringWithUTF8String:g_savedVersionName.c_str()]
-        : @"OB56";
-    NSString *productName = [NSString stringWithUTF8String:PanelTitle()];
-
-    [self addInfoRowTo:container atY:&y title:@"Creator" value:@"Didier Xit" action:nil];
-    [self addInfoRowTo:container atY:&y title:@"Game Version" value:gameVersion action:nil];
-    [self addInfoRowTo:container atY:&y title:@"Product" value:productName action:nil];
-    [self addInfoRowTo:container atY:&y title:@"Telegram" value:@"t.me/didierxit7" action:^{
-        NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:PanelChannel()]];
-        [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
-    }];
-    [self addInfoRowTo:container atY:&y title:@"Group" value:@"t.me/primexios" action:^{
-        NSURL *url = [NSURL URLWithString:@"https://t.me/primexios"];
-        [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
-    }];
-
     container.frame = CGRectMake(18, 0, parent.bounds.size.width - 36, y);
     scroll.contentSize = CGSizeMake(parent.bounds.size.width, y + 10);
 }
 
 - (void)buildAccountViewInto:(UIView *)parent startY:(CGFloat)startY {
     PanelVerifyIdentity();
-    UILabel* label=[[UILabel alloc] initWithFrame:CGRectMake(14,startY,parent.bounds.size.width-28,100)];
+    UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, startY, parent.bounds.size.width, parent.bounds.size.height - startY)];
+    scroll.backgroundColor = UIColor.clearColor;
+    scroll.showsVerticalScrollIndicator = NO;
+    [parent addSubview:scroll];
+
+    UIView *container = [[UIView alloc] initWithFrame:CGRectMake(18, 0, parent.bounds.size.width - 36, 1)];
+    container.backgroundColor = UIColor.clearColor;
+    [scroll addSubview:container];
+
+    CGFloat y = 0;
+    UILabel* label=[[UILabel alloc] initWithFrame:CGRectMake(0,y,container.bounds.size.width,80)];
     label.text=[NSString stringWithFormat:@"%s\nOB56 · LOCAL MODE · NO API\n%@",PanelTitle(),OB56RuntimeReady() ? @"Matching game binary loaded" : @"Waiting for matching OB56 binary"];
     label.font=fontRegular ?: [UIFont systemFontOfSize:14];
     label.textColor=self.panelAccentColor; label.numberOfLines=0;
-    [parent addSubview:label];
-    CGFloat y=startY+110;
-    [self addActionButtonTo:parent atY:&y withIcon:iconAccount iconTint:self.panelAccentColor text:@"Telegram Channel" actionBlock:^{PanelOpenChannel();}];
+    [container addSubview:label];
+    y += 90;
+    [self addActionButtonTo:container atY:&y withIcon:iconAccount iconTint:self.panelAccentColor text:LocalizedStringObjC(ENCRYPT_NS("Telegram Channel")) actionBlock:^{PanelOpenChannel();}];
+
+    y += 8;
+    [self addSectionHeaderTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("About"))];
+
+    NSString *gameVersion = (g_savedVersionName.size() > 0)
+        ? [NSString stringWithUTF8String:g_savedVersionName.c_str()]
+        : @"OB56";
+    NSString *productName = [NSString stringWithUTF8String:PanelTitle()];
+
+    [self addInfoRowTo:container atY:&y title:LocalizedStringObjC(ENCRYPT_NS("Creator")) value:@"Didier Xit" action:nil];
+    [self addInfoRowTo:container atY:&y title:LocalizedStringObjC(ENCRYPT_NS("Game Version")) value:gameVersion action:nil];
+    [self addInfoRowTo:container atY:&y title:LocalizedStringObjC(ENCRYPT_NS("Product")) value:productName action:nil];
+    [self addInfoRowTo:container atY:&y title:@"Telegram" value:@"t.me/didierxit7" action:^{
+        NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:PanelChannel()]];
+        [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+    }];
+    [self addInfoRowTo:container atY:&y title:LocalizedStringObjC(ENCRYPT_NS("Group")) value:@"t.me/primexios" action:^{
+        NSURL *url = [NSURL URLWithString:@"https://t.me/primexios"];
+        [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+    }];
+
+    container.frame = CGRectMake(18, 0, parent.bounds.size.width - 36, y);
+    scroll.contentSize = CGSizeMake(parent.bounds.size.width, y + 10);
 }
 
 - (void)buildVersionViewInto:(UIView *)parent startY:(CGFloat)startY {

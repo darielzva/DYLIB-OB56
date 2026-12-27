@@ -470,6 +470,9 @@ static void set_aim(void* player, Quaternion look) {
 void* targetEnemy = nullptr;
 static void* aimProbTarget = nullptr;
 static bool aimProbPass = true;
+static bool silentRestorePending = false;
+static void* silentRestorePlayer = nullptr;
+static Quaternion silentSavedRot;
 static float lastTargetChangeTime = 0.0f;
 
 bool IsTargetInPlayerView(void* player, void* target) {
@@ -718,6 +721,12 @@ void AimbotRun() {
         return;
     }
 
+    if (silentRestorePending && silentRestorePlayer == LocalPlayer) {
+        set_aim(LocalPlayer, silentSavedRot);
+        silentRestorePending = false;
+        silentRestorePlayer = nullptr;
+    }
+
     std::vector<void*> currentPlayers = GetEnemies(CurrentMatch);
     if (currentPlayers.empty()) { targetEnemy = nullptr; return; }
 
@@ -794,12 +803,21 @@ void AimbotRun() {
 
         Quaternion aimRot = GetRotationToLocation(targetPos, 0.0f, CameraMain(LocalPlayer));
         Quaternion currentRot = OB56::call<Quaternion>(Offsets::GetAimRotation,LocalPlayer);
-        Quaternion finalRot = Quaternion::Lerp(currentRot, aimRot, AimSpeed);
 
         bool scoped = get_IsSighting(LocalPlayer);
         bool firing = get_IsFiring(LocalPlayer);
+        bool triggerOk = (AimWhen == 0 || (AimWhen == 1 && firing) || (AimWhen == 2 && scoped));
 
-        if (AimWhen == 0 || (AimWhen == 1 && firing) || (AimWhen == 2 && scoped)) {
+        if (SilentAim) {
+            // Silent aim: set aim rotation only for the shot, then restore the saved view next frame.
+            if (triggerOk && firing) {
+                silentSavedRot = currentRot;
+                silentRestorePlayer = LocalPlayer;
+                silentRestorePending = true;
+                set_aim(LocalPlayer, aimRot);
+            }
+        } else if (triggerOk) {
+            Quaternion finalRot = Quaternion::Lerp(currentRot, aimRot, AimSpeed);
             set_aim(LocalPlayer, finalRot);
         }
     } else {
