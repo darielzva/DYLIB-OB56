@@ -172,6 +172,8 @@ CGFloat y = (screenHeight - 261) / 2.0;
 
     if (Aimbot || SilentAim) {
         AimbotRun();
+    } else {
+        SilentAimRestoreIfActive();
     }
 
     if (Fov) {

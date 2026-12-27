@@ -10,6 +10,7 @@
 #include "Offsets.hpp"
 #include "ManagedCall.h"
 #include "PlayerDictionary.h"
+#include "Il2cppApi.h"
 
 ImU32 color = IM_COL32(255, 255, 255, 150);
 
@@ -438,18 +439,39 @@ bool IsVisible(void* player) {
     return get_IsVisible(player);
 }
 
+// Wall check with Physics.Linecast. The ray stops before the target so the
+// enemy collider does not count as an obstacle.
+static bool HasLineOfSightTo(Vector3 target, void* localPlayer) {
+    if (!OB56IC::linecastAvailable()) return true;
+    Vector3 origin = localPlayer ? GetHeadPosition(localPlayer) : Vector3();
+    if (origin == Vector3(0, 0, 0)) origin = CameraMain(localPlayer);
+    if (origin == Vector3(0, 0, 0)) return true;
+    Vector3 delta = target - origin;
+    float len = delta.magnitude();
+    if (len < 0.01f) return true;
+    Vector3 dir = delta / len;
+    Vector3 start = origin + dir * 0.4f;
+    Vector3 end = target - dir * 0.25f;
+    if (Vector3::Distance(start, end) <= 0.02f) return true;
+    return !OB56IC::linecast(start, end);
+}
+
 // Stricter visibility test for "Only Visible" aimbot.
 bool IsEnemyVisible(void* player, void* localPlayer) {
-    (void)localPlayer;
     if (!player) return false;
-    if (!get_IsVisible(player)) return false;
     void* cam = get_main();
     if (!cam) return false;
-    Vector3 vh = WorldToViewpoint(cam, GetHeadPosition(player), 2);
-    Vector3 vc = WorldToViewpoint(cam, GetChestPosition(player), 2);
+    Vector3 head = GetHeadPosition(player);
+    Vector3 chest = GetChestPosition(player);
+    Vector3 vh = WorldToViewpoint(cam, head, 2);
+    Vector3 vc = WorldToViewpoint(cam, chest, 2);
     bool headIn = vh.z > 0.0f && vh.x >= -0.05f && vh.x <= 1.05f && vh.y >= -0.05f && vh.y <= 1.05f;
     bool chestIn = vc.z > 0.0f && vc.x >= -0.05f && vc.x <= 1.05f && vc.y >= -0.05f && vc.y <= 1.05f;
-    return headIn || chestIn;
+    if (!headIn && !chestIn) return false;
+    if (!OB56IC::linecastAvailable()) return get_IsVisible(player);
+    if (headIn && HasLineOfSightTo(head, localPlayer)) return true;
+    if (chestIn && HasLineOfSightTo(chest, localPlayer)) return true;
+    return false;
 }
 
 bool IsWithinFOV(float x, float y, float centerX, float centerY, float fovRadius) {
@@ -470,9 +492,21 @@ static void set_aim(void* player, Quaternion look) {
 void* targetEnemy = nullptr;
 static void* aimProbTarget = nullptr;
 static bool aimProbPass = true;
-static bool silentRestorePending = false;
-static void* silentRestorePlayer = nullptr;
-static Quaternion silentSavedRot;
+static bool silentOverrideActive = false;
+static Quaternion silentSavedUserRot;
+static void* silentCamTf = nullptr;
+static Quaternion silentSavedCamRot;
+static Vector3 silentCamOffset;
+static bool silentWasFiring = false;
+
+static void SilentAimRestoreIfActive() {
+    if (!silentOverrideActive) return;
+    void* match = Curent_Match();
+    void* lp = match ? GetLocalPlayer(match) : nullptr;
+    if (lp) set_aim(lp, silentSavedUserRot);
+    silentOverrideActive = false;
+    silentCamTf = nullptr;
+}
 static float lastTargetChangeTime = 0.0f;
 
 bool IsTargetInPlayerView(void* player, void* target) {
@@ -708,6 +742,7 @@ void AimbotRun() {
 
     void* CurrentMatch = Curent_Match();
     if (!CurrentMatch) {
+        SilentAimRestoreIfActive();
         ClearBoneHistory();
         return;
     }
@@ -716,22 +751,28 @@ void AimbotRun() {
     void* Camera = Camera_main();
 
     if (!LocalPlayer || !Camera) {
+        SilentAimRestoreIfActive();
         targetEnemy = nullptr;
         ClearBoneHistory();
         return;
     }
 
-    if (silentRestorePending && silentRestorePlayer == LocalPlayer) {
-        set_aim(LocalPlayer, silentSavedRot);
-        silentRestorePending = false;
-        silentRestorePlayer = nullptr;
-    }
-
     // Silent aim must work even when the main Aimbot switch is off.
-    if (!Aimbot && !SilentAim) { targetEnemy = nullptr; return; }
+    if (!Aimbot && !SilentAim) {
+        SilentAimRestoreIfActive();
+        silentWasFiring = false;
+        targetEnemy = nullptr;
+        return;
+    }
+    if (!SilentAim) SilentAimRestoreIfActive();
 
     std::vector<void*> currentPlayers = GetEnemies(CurrentMatch);
-    if (currentPlayers.empty()) { targetEnemy = nullptr; return; }
+    if (currentPlayers.empty()) {
+        SilentAimRestoreIfActive();
+        silentWasFiring = false;
+        targetEnemy = nullptr;
+        return;
+    }
 
     float closestDistance = FLT_MAX;
     void* closestEnemy = nullptr;
@@ -789,16 +830,24 @@ void AimbotRun() {
         }
     }
 
+    bool firingNow = get_IsFiring(LocalPlayer);
+    bool scoped = get_IsSighting(LocalPlayer);
+
     if (closestEnemy) {
         targetEnemy = closestEnemy;
-        if (closestEnemy != aimProbTarget) {
+        float prob = AimProb;
+        if (prob < 1.0f) prob = 1.0f;
+        if (prob > 100.0f) prob = 100.0f;
+        bool rollNow = (closestEnemy != aimProbTarget) || (firingNow && !silentWasFiring);
+        if (rollNow) {
             aimProbTarget = closestEnemy;
-            float p = AimProb;
-            if (p < 1.0f) p = 1.0f;
-            if (p > 100.0f) p = 100.0f;
-            aimProbPass = (p >= 100.0f) || (((float)(rand() % 1000) / 10.0f) < p);
+            aimProbPass = (prob >= 100.0f) || (((float)(rand() % 1000) / 10.0f) < prob);
         }
-        if (!aimProbPass) return;
+        silentWasFiring = firingNow;
+        if (!aimProbPass) {
+            if (SilentAim) SilentAimRestoreIfActive();
+            return;
+        }
         Vector3 targetPos = (AimTarget == 0) ? GetHeadPosition(closestEnemy) :
                              (AimTarget == 1) ? (GetHeadPosition(closestEnemy) - Vector3(0, 0.15f, 0)) :
                                                 GetHipPosition(closestEnemy);
@@ -806,21 +855,31 @@ void AimbotRun() {
         Quaternion aimRot = GetRotationToLocation(targetPos, 0.0f, CameraMain(LocalPlayer));
         Quaternion currentRot = OB56::call<Quaternion>(Offsets::GetAimRotation,LocalPlayer);
 
-        bool scoped = get_IsSighting(LocalPlayer);
-        bool firing = get_IsFiring(LocalPlayer);
-        bool triggerOk = (AimWhen == 0 || (AimWhen == 1 && firing) || (AimWhen == 2 && scoped));
+        bool triggerOk = (AimWhen == 0 || (AimWhen == 1 && firingNow) || (AimWhen == 2 && scoped));
 
         if (SilentAim) {
-            // Silent aim: keep the saved view rotation and apply the target rotation
-            // only while the player is shooting. The saved view is restored at the
-            // start of the next frame.
-            if (firing) {
-                if (!silentRestorePending) {
-                    silentSavedRot = currentRot;
-                    silentRestorePlayer = LocalPlayer;
-                    silentRestorePending = true;
+            if (firingNow) {
+                if (!silentOverrideActive) {
+                    // Save the user's view and the camera offset once, at fire start.
+                    silentSavedUserRot = currentRot;
+                    silentCamTf = *reinterpret_cast<void**>(reinterpret_cast<uintptr_t>(LocalPlayer)+Offsets::CameraMain);
+                    if (silentCamTf) {
+                        silentSavedCamRot = GetRotation(silentCamTf);
+                        Vector3 camPos = get_position(silentCamTf);
+                        Vector3 playerPos = GetPlayerLocation(LocalPlayer);
+                        silentCamOffset = camPos - playerPos;
+                    }
+                    silentOverrideActive = true;
                 }
+                // Point the player's aim at the target so the bullet goes there.
                 set_aim(LocalPlayer, aimRot);
+                // Put the camera back on the user's view so the image does not move.
+                if (silentCamTf) {
+                    OB56::call<void>(MetaFree::TransformSetPosition, silentCamTf, GetPlayerLocation(LocalPlayer) + silentCamOffset);
+                    OB56IC::setTransformRotation(silentCamTf, silentSavedCamRot);
+                }
+            } else {
+                SilentAimRestoreIfActive();
             }
         } else if (Aimbot && triggerOk) {
             Quaternion finalRot = Quaternion::Lerp(currentRot, aimRot, AimSpeed);
@@ -828,6 +887,8 @@ void AimbotRun() {
         }
     } else {
         targetEnemy = nullptr;
+        silentWasFiring = false;
+        SilentAimRestoreIfActive();
     }
 }
 
