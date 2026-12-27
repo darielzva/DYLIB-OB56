@@ -523,7 +523,12 @@ NSData *aesDecrypt(NSData *data, NSData *key, NSData *iv) {
         @(oxorany("espHealthColor")): @[@(espHealthColor[0]), @(espHealthColor[1]), @(espHealthColor[2]), @(espHealthColor[3])],
         @(oxorany("espNameColor")): @[@(espNameColor[0]), @(espNameColor[1]), @(espNameColor[2]), @(espNameColor[3])],
         @(oxorany("espDistanceColor")): @[@(espDistanceColor[0]), @(espDistanceColor[1]), @(espDistanceColor[2]), @(espDistanceColor[3])],
-        @(oxorany("espSkeletonColor")): @[@(espSkeletonColor[0]), @(espSkeletonColor[1]), @(espSkeletonColor[2]), @(espSkeletonColor[3])]
+        @(oxorany("espSkeletonColor")): @[@(espSkeletonColor[0]), @(espSkeletonColor[1]), @(espSkeletonColor[2]), @(espSkeletonColor[3])],
+        @(oxorany("espCountColor")): @[@(espCountColor[0]), @(espCountColor[1]), @(espCountColor[2]), @(espCountColor[3])],
+        @(oxorany("fovColor")): @[@(fovColor[0]), @(fovColor[1]), @(fovColor[2]), @(fovColor[3])],
+        @(oxorany("accentColor")): @[@(accentColor[0]), @(accentColor[1]), @(accentColor[2]), @(accentColor[3])],
+        @(oxorany("espCountSize")): @(espCountSize),
+        @(oxorany("AimProb")): @(AimProb)
     };
 
     NSData *plistData = [NSPropertyListSerialization dataWithPropertyList:dict format:NSPropertyListBinaryFormat_v1_0 options:0 error:nil];
@@ -615,12 +620,27 @@ NSData *aesDecrypt(NSData *data, NSData *key, NSData *iv) {
     loadEspColor(@(oxorany("espNameColor")), espNameColor);
     loadEspColor(@(oxorany("espDistanceColor")), espDistanceColor);
     loadEspColor(@(oxorany("espSkeletonColor")), espSkeletonColor);
+    loadEspColor(@(oxorany("espCountColor")), espCountColor);
+    loadEspColor(@(oxorany("fovColor")), fovColor);
+    BOOL hasSavedAccent = (dict[@(oxorany("accentColor"))] != nil);
+    loadEspColor(@(oxorany("accentColor")), accentColor);
+    espCountSize = [dict[@(oxorany("espCountSize"))] floatValue];
+    if (espCountSize <= 0.0f) espCountSize = 20.0f;
+    AimProb = [dict[@(oxorany("AimProb"))] floatValue];
+    if (AimProb <= 0.0f) AimProb = 100.0f;
 
     if (!colorValues || selectedColorIndex < 0 || selectedColorIndex >= colorValues.count) {
         selectedColorIndex = 0;
     }
 
-    self.panelAccentColor = colorValues[selectedColorIndex];
+    if (!hasSavedAccent) {
+        UIColor *c = colorValues[selectedColorIndex];
+        CGFloat cr, cg, cb, ca;
+        [c getRed:&cr green:&cg blue:&cb alpha:&ca];
+        accentColor[0] = (float)cr; accentColor[1] = (float)cg; accentColor[2] = (float)cb; accentColor[3] = (float)ca;
+    }
+
+    self.panelAccentColor = [UIColor colorWithRed:accentColor[0] green:accentColor[1] blue:accentColor[2] alpha:1.0];
     panelAccentColor = self.panelAccentColor;
 }
 
@@ -680,6 +700,11 @@ NSData *aesDecrypt(NSData *data, NSData *key, NSData *iv) {
     espNameColor[0] = 1.0f; espNameColor[1] = 1.0f; espNameColor[2] = 1.0f; espNameColor[3] = 1.0f;
     espDistanceColor[0] = 1.0f; espDistanceColor[1] = 1.0f; espDistanceColor[2] = 1.0f; espDistanceColor[3] = 1.0f;
     espSkeletonColor[0] = 1.0f; espSkeletonColor[1] = 1.0f; espSkeletonColor[2] = 1.0f; espSkeletonColor[3] = 1.0f;
+    espCountColor[0] = 1.0f; espCountColor[1] = 0.12f; espCountColor[2] = 0.12f; espCountColor[3] = 1.0f;
+    espCountSize = 20.0f;
+    fovColor[0] = 0.12f; fovColor[1] = 0.52f; fovColor[2] = 0.97f; fovColor[3] = 0.9f;
+    accentColor[0] = 0.12f; accentColor[1] = 0.52f; accentColor[2] = 0.97f; accentColor[3] = 1.0f;
+    AimProb = 100.0f;
     strongColor = [UIColor colorWithRed:0.12 green:0.52 blue:0.97 alpha:1.0];
     self.panelAccentColor = strongColor;
     panelAccentColor = self.panelAccentColor;
@@ -1183,11 +1208,11 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
 
     int optionCount = 0;
     switch (currentTab) {
-        case MenuTabVisuals:  optionCount = 7; break;
-        case MenuTabAimbot:   optionCount = 10; break;
+        case MenuTabVisuals:  optionCount = 8; break;
+        case MenuTabAimbot:   optionCount = 12; break;
         case MenuTabWeapon:   optionCount = 1; break;
         case MenuTabMisc:     optionCount = 0; break;
-        case MenuTabSettings: optionCount = 4; break;
+        case MenuTabSettings: optionCount = 5; break;
         case MenuTabAccount:  optionCount = 1; break;
         case MenuTabVersion:  optionCount = 0; break;
     }
@@ -1416,7 +1441,7 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     [self registerDimView:rowLabel useColor:YES];
 
     UIView *track = [[UIView alloc] initWithFrame:CGRectMake(rowWidth - switchWidth, (rowHeight - switchHeight) / 2, switchWidth, switchHeight)];
-    track.backgroundColor = gLightTheme ? flkRGB(214, 214, 221) : flkRGB(52, 52, 58);
+    track.backgroundColor = *enabledRef ? (self.panelAccentColor ?: flkTrack()) : (gLightTheme ? flkRGB(214, 214, 221) : flkRGB(52, 52, 58));
     track.layer.cornerRadius = switchHeight / 2;
     track.userInteractionEnabled = NO;
     [row addSubview:track];
@@ -1443,6 +1468,7 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
             *enabledRef = newValue;
         }
 
+        track.backgroundColor = newValue ? (self.panelAccentColor ?: flkTrack()) : (gLightTheme ? flkRGB(214, 214, 221) : flkRGB(52, 52, 58));
         [UIView animateWithDuration:0.2 animations:^{
             knob.frame = CGRectMake(newValue ? (switchWidth - knobSize - 3) : 3, 3, knobSize, knobSize);
         }];
@@ -1508,7 +1534,7 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     }] forControlEvents:UIControlEventTouchUpInside];
 
     UIView *track = [[UIView alloc] initWithFrame:CGRectMake(rowWidth - switchWidth, (rowHeight - switchHeight) / 2, switchWidth, switchHeight)];
-    track.backgroundColor = gLightTheme ? flkRGB(214, 214, 221) : flkRGB(52, 52, 58);
+    track.backgroundColor = *enabledRef ? (self.panelAccentColor ?: flkTrack()) : (gLightTheme ? flkRGB(214, 214, 221) : flkRGB(52, 52, 58));
     track.layer.cornerRadius = switchHeight / 2;
     track.userInteractionEnabled = NO;
     [row addSubview:track];
@@ -1530,6 +1556,7 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     [toggle addAction:[UIAction actionWithHandler:^(__kindof UIAction * _Nonnull action) {
         BOOL newValue = !(*enabledRef);
         *enabledRef = newValue;
+        track.backgroundColor = newValue ? (self.panelAccentColor ?: flkTrack()) : (gLightTheme ? flkRGB(214, 214, 221) : flkRGB(52, 52, 58));
         [UIView animateWithDuration:0.2 animations:^{
             knob.frame = CGRectMake(newValue ? (switchWidth - knobSize - 3) : 3, 3, knobSize, knobSize);
         }];
@@ -1547,6 +1574,7 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
 
 - (void)closeColorModal {
     if (!colorModalOverlay) return;
+    BOOL accentChanged = (colorEditPtr == accentColor);
     UIView *overlay = colorModalOverlay;
     colorModalOverlay = nil;
     colorModalPanel = nil;
@@ -1556,6 +1584,9 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     colorSwatchButton = nil;
     colorEditPtr = NULL;
     [overlay removeFromSuperview];
+    if (accentChanged) {
+        [self reloadAllViews];
+    }
 }
 
 - (void)handleColorModalTap:(UITapGestureRecognizer *)gesture {
@@ -1576,6 +1607,10 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
 
     if (colorSwatchButton) {
         colorSwatchButton.backgroundColor = ESPUIColorFromRGBA(colorEditPtr);
+    }
+    if (colorEditPtr == accentColor) {
+        self.panelAccentColor = [UIColor colorWithRed:colorEditPtr[0] green:colorEditPtr[1] blue:colorEditPtr[2] alpha:1.0];
+        panelAccentColor = self.panelAccentColor;
     }
     if (colorSquareView) {
         colorSquareView.hue = colorEditHue;
@@ -1634,6 +1669,55 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     colorEditVal = v;
     colorEditAlpha = colorEditPtr[3];
     [self syncColorFromHSV];
+}
+
+- (void)addColorPickerTo:(UIView *)parent
+                     atY:(CGFloat *)currentY
+                withText:(NSString *)text
+                colorRef:(float *)colorRef
+               withTitle:(NSString *)title {
+
+    CGFloat rowHeight = 46;
+    CGFloat squareSize = 22;
+    CGFloat rowWidth = parent.bounds.size.width;
+
+    UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, *currentY, rowWidth, rowHeight)];
+    row.backgroundColor = UIColor.clearColor;
+    [parent addSubview:row];
+
+    UILabel *rowLabel = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, rowWidth - squareSize - 12, rowHeight)];
+    rowLabel.text = text;
+    rowLabel.textColor = flkText();
+    rowLabel.font = fontRegular ? [fontRegular fontWithSize:15] : [UIFont systemFontOfSize:15];
+    [row addSubview:rowLabel];
+    [self registerDimView:rowLabel useColor:YES];
+
+    UIButton *squareBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    squareBtn.frame = CGRectMake(rowWidth - squareSize, (rowHeight - squareSize) / 2, squareSize, squareSize);
+    squareBtn.backgroundColor = ESPUIColorFromRGBA(colorRef);
+    squareBtn.layer.cornerRadius = 6;
+    squareBtn.layer.borderWidth = 1.0;
+    squareBtn.layer.borderColor = flkLine().CGColor;
+    squareBtn.clipsToBounds = YES;
+    [row addSubview:squareBtn];
+    [self registerDimView:squareBtn useColor:NO];
+
+    __weak UIButton *weakSquare = squareBtn;
+    __weak __typeof__(self) weakSelf = self;
+    [squareBtn addAction:[UIAction actionWithHandler:^(__kindof UIAction * _Nonnull _) {
+        __strong __typeof__(weakSelf) ss = weakSelf;
+        __strong UIButton *sq = weakSquare;
+        if (ss && sq) {
+            [ss presentEspColorPickerFor:colorRef title:title swatch:sq];
+        }
+    }] forControlEvents:UIControlEventTouchUpInside];
+
+    UIView *line = [[UIView alloc] initWithFrame:CGRectMake(0, rowHeight - 0.5, rowWidth, 0.5)];
+    line.backgroundColor = flkLine();
+    line.userInteractionEnabled = NO;
+    [row addSubview:line];
+
+    *currentY += rowHeight;
 }
 
 - (void)presentEspColorPickerFor:(float *)colorRef title:(NSString *)title swatch:(UIButton *)swatch {
@@ -1938,9 +2022,18 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
             applyChanges();
         }
 
-        NSString *newLabel = [NSString stringWithFormat:@"%@ %.1f×", text, value];
+        NSString *unit = @"×";
+        if ([text rangeOfString:@"Prob" options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            unit = @"%";
+        } else if (max >= 360.0f) {
+            unit = @"°";
+        } else if (max >= 100.0f) {
+            unit = @"m";
+        }
+        NSString *valueStr = [NSString stringWithFormat:@"%.1f%@", value, unit];
+        NSString *newLabel = [NSString stringWithFormat:@"%@ %@", text, valueStr];
         NSMutableAttributedString *newAttr = [[NSMutableAttributedString alloc] initWithString:newLabel];
-        NSRange r = [newLabel rangeOfString:[NSString stringWithFormat:@"%.1f×", value]];
+        NSRange r = [newLabel rangeOfString:valueStr];
         if (r.location != NSNotFound) {
             [newAttr addAttribute:NSForegroundColorAttributeName
                             value:self.panelAccentColor
@@ -2284,9 +2377,22 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
 
     gDimProvider = ^BOOL { return Aimbot; };
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Show FOV Circle")) enabledRef:&Fov isWarning:NO];
-    [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Ignore Bots")) enabledRef:&IgnoreBots isWarning:NO];
-    [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Ignore Knocked")) enabledRef:&IgnoreKnocked isWarning:NO];
+    [self addColorPickerTo:container atY:&y withText:@"FOV Color" colorRef:fovColor withTitle:@"FOV color"];
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Only Visible")) enabledRef:&OnlyVisibleEnemies isWarning:NO];
+
+    static int ignoreTypesIndex = 0;
+    ignoreTypesIndex = (IgnoreBots ? 1 : 0) + (IgnoreKnocked ? 2 : 0);
+    [self addComboBoxTo:container
+                   atY:&y
+             withTitle:@"Ignore Types"
+               options:@[@"None", @"Bots", @"Knocked", @"Bots + Knocked"]
+         selectedIndex:&ignoreTypesIndex
+           hasWarning:@[@0, @0, @0, @0]
+                action:^(int newIndex) {
+                    IgnoreBots = (newIndex == 1 || newIndex == 3);
+                    IgnoreKnocked = (newIndex == 2 || newIndex == 3);
+                }];
+    y += 6;
 
     y += 8;
     [self addSectionHeaderTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Targeting"))];
@@ -2310,11 +2416,7 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
 
         NSMutableArray<NSNumber *> *warnings = [NSMutableArray array];
         for (int j = 0; j < comboBoxes[i].optionCount; j++) {
-            if (i == 1 && j == 0) {
-                [warnings addObject:@1];
-            } else {
-                [warnings addObject:@0];
-            }
+            [warnings addObject:@0];
         }
 
         int *ref = comboBoxes[i].ref;
@@ -2342,7 +2444,9 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
         float max;
     } sliders[] = {
         { ENCRYPT_NS("FOV"), &AimbotFOV, 1.0f, 360.0f },
-        { ENCRYPT_NS("Aim Speed"), &AimSpeed, 0.05f, 1.0f }
+        { ENCRYPT_NS("Max Distance"), &AimDis, 10.0f, 150.0f },
+        { ENCRYPT_NS("Aim Speed"), &AimSpeed, 0.05f, 1.0f },
+        { ENCRYPT_NS("Aim Probability"), &AimProb, 1.0f, 100.0f }
     };
 
     for (int i = 0; i < sizeof(sliders) / sizeof(sliders[0]); i++) {
@@ -2384,7 +2488,11 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
     [self addEspCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Distance")) enabledRef:&ESPDistance colorRef:espDistanceColor colorName:@"Distance"];
     [self addEspCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Health")) enabledRef:&ESPHealth colorRef:espHealthColor colorName:@"Health"];
     [self addEspCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("ESP Skeleton")) enabledRef:&ESPSkeleton colorRef:espSkeletonColor colorName:@"Skeleton"];
+    [self addEspCheckboxTo:container atY:&y withText:@"Enemies Count" enabledRef:&ESPCount colorRef:espCountColor colorName:@"Count"];
     gDimProvider = nil;
+
+    y += 6;
+    [self addSliderTo:container atY:&y withText:@"Count Size" valueRef:&espCountSize min:10.0f max:40.0f onChange:nil];
 
     container.frame = CGRectMake(18, 0, parent.bounds.size.width - 36, y);
     scroll.contentSize = CGSizeMake(parent.bounds.size.width, y + 10);
@@ -2497,9 +2605,14 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
                 action:^(int newIndex) {
                     self.panelAccentColor = colorValues[newIndex];
                     panelAccentColor = self.panelAccentColor;
+                    CGFloat cr, cg, cb, ca;
+                    [colorValues[newIndex] getRed:&cr green:&cg blue:&cb alpha:&ca];
+                    accentColor[0] = (float)cr; accentColor[1] = (float)cg; accentColor[2] = (float)cb; accentColor[3] = (float)ca;
                     __strong __typeof__(weakSelfOutside) ss = weakSelfOutside;
                     if (ss) [ss reloadAllViews];
                 }];
+
+    [self addColorPickerTo:container atY:&y withText:@"Accent Color" colorRef:accentColor withTitle:@"Accent color"];
 
     y += 10;
     [self addSliderTo:container

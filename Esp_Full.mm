@@ -181,9 +181,7 @@ CGFloat y = (screenHeight - 261) / 2.0;
         CGFloat screenHeight = [UIScreen mainScreen].bounds.size.height;
         ImVec2 screenCenter(screenWidth / 2.0f, screenHeight / 2.0f);
 
-        CGFloat r, g, b, a;
-        [panelAccentColor getRed:&r green:&g blue:&b alpha:&a];
-        drawList->AddCircle(screenCenter, AimbotFOV, ImColor((float)r, (float)g, (float)b, (float)a), 256, 0.5f);
+        drawList->AddCircle(screenCenter, AimbotFOV, ImColor(fovColor[0], fovColor[1], fovColor[2], fovColor[3]), 256, 0.3f);
     }
 
         ImGui::Render();

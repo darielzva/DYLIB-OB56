@@ -61,6 +61,11 @@ extern float espHealthColor[4];
 extern float espNameColor[4];
 extern float espDistanceColor[4];
 extern float espSkeletonColor[4];
+extern float espCountColor[4];
+extern float espCountSize;
+extern float fovColor[4];
+extern float accentColor[4];
+extern float AimProb;
 
 extern bool SilentAim;
 

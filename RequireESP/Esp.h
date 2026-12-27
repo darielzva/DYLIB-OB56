@@ -4,6 +4,7 @@
 #define RAD2DEG(x) ((float)(x) * (float)(180.f / IM_PI))
 #define DEG2RAD(x) ((float)(x) * (float)(IM_PI / 180.f))
 #include <unordered_map>
+#include <cstdlib>
 
 #include "./load/globals.h"
 #include "Offsets.hpp"
@@ -109,6 +110,11 @@ float espHealthColor[4]   = { 0.0f, 1.0f, 0.15f, 1.0f }; // green at full HP, le
 float espNameColor[4]     = { 1.0f, 1.0f, 1.0f, 1.0f };  // white
 float espDistanceColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };  // white
 float espSkeletonColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };  // white
+float espCountColor[4]    = { 1.0f, 0.12f, 0.12f, 1.0f }; // enemies counter color
+float espCountSize        = 20.0f;                          // enemies counter font size
+float fovColor[4]         = { 0.12f, 0.52f, 0.97f, 0.9f };  // FOV circle color
+float accentColor[4]      = { 0.12f, 0.52f, 0.97f, 1.0f };  // menu accent color
+float AimProb             = 100.0f;                         // aim hit probability (1..100)
 
 static inline ImColor EspColor(const float c[4]) { return ImColor(c[0], c[1], c[2], c[3]); }
 
@@ -432,6 +438,20 @@ bool IsVisible(void* player) {
     return get_IsVisible(player);
 }
 
+// Stricter visibility test for "Only Visible" aimbot.
+bool IsEnemyVisible(void* player, void* localPlayer) {
+    (void)localPlayer;
+    if (!player) return false;
+    if (!get_IsVisible(player)) return false;
+    void* cam = get_main();
+    if (!cam) return false;
+    Vector3 vh = WorldToViewpoint(cam, GetHeadPosition(player), 2);
+    Vector3 vc = WorldToViewpoint(cam, GetChestPosition(player), 2);
+    bool headIn = vh.z > 0.0f && vh.x >= -0.05f && vh.x <= 1.05f && vh.y >= -0.05f && vh.y <= 1.05f;
+    bool chestIn = vc.z > 0.0f && vc.x >= -0.05f && vc.x <= 1.05f && vc.y >= -0.05f && vc.y <= 1.05f;
+    return headIn || chestIn;
+}
+
 bool IsWithinFOV(float x, float y, float centerX, float centerY, float fovRadius) {
     float dx = x - centerX;
     float dy = y - centerY;
@@ -448,6 +468,8 @@ static void set_aim(void* player, Quaternion look) {
 }
 
 void* targetEnemy = nullptr;
+static void* aimProbTarget = nullptr;
+static bool aimProbPass = true;
 static float lastTargetChangeTime = 0.0f;
 
 bool IsTargetInPlayerView(void* player, void* target) {
@@ -539,6 +561,7 @@ void DrawEsp() {
     std::vector<void*> currentPlayers = GetEnemies(CurrentMatch);
     if (currentPlayers.empty()) { targetEnemy = nullptr; return; }
 
+    int espDrawnCount = 0;
     for (void* player : currentPlayers) {
         if (!player || !get_main() || IsTeammate(player)) continue;
 
@@ -566,8 +589,9 @@ void DrawEsp() {
         ImVec2 screenTopCenter(screenWidth / 2.0f, 0.0f);
         ImVec2 boxTopCenter((topLeft.x + bottomRight.x) / 2.0f, topLeft.y);
 
-        if (ESPLine) drawList->AddLine(screenTopCenter, boxTopCenter, EspColor(espLineColor), 0.5f);
-        if (ESPBox) drawList->AddRect(topLeft, bottomRight, EspColor(espBoxColor), 0.0f, 0, 0.6f);
+        espDrawnCount++;
+        if (ESPLine) drawList->AddLine(screenTopCenter, boxTopCenter, EspColor(espLineColor), 0.4f);
+        if (ESPBox) drawList->AddRect(topLeft, bottomRight, EspColor(espBoxColor), 0.0f, 0, 1.0f);
 
         if (get_isLiving(player)) {
             int health = get_HP(player);
@@ -580,17 +604,17 @@ void DrawEsp() {
 
             // Thin vertical HP bar on the left of the box (no floating plate on top)
             if (ESPHealth && boxHeight > 8.0f) {
-                float barW = 3.0f;
-                float barX = topLeft.x - barW - 3.0f;
+                float barW = 1.5f;
+                float barX = topLeft.x - barW - 2.0f;
                 float barTop = topLeft.y;
                 float barBottom = bottomRight.y;
-                drawList->AddRectFilled(ImVec2(barX, barTop), ImVec2(barX + barW, barBottom), ImColor(0, 0, 0, 140), 1.0f);
+                drawList->AddRectFilled(ImVec2(barX, barTop), ImVec2(barX + barW, barBottom), ImColor(0, 0, 0, 120), 0.75f);
                 if (healthFrac > 0.0f) {
                     float fillTop = barBottom - (barBottom - barTop) * healthFrac;
                     ImColor healthColor = get_IsDieing(player)
                         ? ImColor(255, 40, 40, 255)
                         : collerp(ImColor(1.0f, 0.15f, 0.15f, 1.0f), EspColor(espHealthColor), healthFrac);
-                    drawList->AddRectFilled(ImVec2(barX, fillTop), ImVec2(barX + barW, barBottom), healthColor, 1.0f);
+                    drawList->AddRectFilled(ImVec2(barX, fillTop), ImVec2(barX + barW, barBottom), healthColor, 0.75f);
                 }
             }
 
@@ -600,7 +624,6 @@ void DrawEsp() {
                     float fontSize = 11.0f;
                     ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, nickname.c_str());
                     ImVec2 namePos(boxCenterX - textSize.x / 2.0f, topLeft.y - textSize.y - 4.0f);
-                    drawList->AddText(ImGui::GetFont(), fontSize, ImVec2(namePos.x + 1.0f, namePos.y + 1.0f), ImColor(0, 0, 0, 170), nickname.c_str());
                     drawList->AddText(ImGui::GetFont(), fontSize, namePos, EspColor(espNameColor), nickname.c_str());
                 }
             }
@@ -611,7 +634,6 @@ void DrawEsp() {
                 float fontSize = 11.0f;
                 ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, distanceText);
                 ImVec2 distPos(boxCenterX - textSize.x / 2.0f, bottomRight.y + 3.0f);
-                drawList->AddText(ImGui::GetFont(), fontSize, ImVec2(distPos.x + 1.0f, distPos.y + 1.0f), ImColor(0, 0, 0, 170), distanceText);
                 drawList->AddText(ImGui::GetFont(), fontSize, distPos, EspColor(espDistanceColor), distanceText);
             }
 
@@ -660,6 +682,17 @@ void DrawEsp() {
             }
         }
     }
+
+    if (ESPCount && espDrawnCount > 0) {
+        char countText[48];
+        sprintf(countText, "Enemies: %d", espDrawnCount);
+        float countSize = espCountSize;
+        if (countSize < 8.0f) countSize = 8.0f;
+        if (countSize > 64.0f) countSize = 64.0f;
+        ImVec2 countTextSize = ImGui::GetFont()->CalcTextSizeA(countSize, FLT_MAX, 0.0f, countText);
+        ImVec2 countPos(screenWidth / 2.0f - countTextSize.x / 2.0f, screenHeight * 0.09f);
+        drawList->AddText(ImGui::GetFont(), countSize, countPos, EspColor(espCountColor), countText);
+    }
 }
 
 void AimbotRun() {
@@ -694,7 +727,7 @@ void AimbotRun() {
 
     if (targetEnemy && std::find(currentPlayers.begin(),currentPlayers.end(),targetEnemy)==currentPlayers.end()) targetEnemy=nullptr;
     if (targetEnemy && !ShouldIgnoreEnemy(targetEnemy) && !IsTeammate(targetEnemy)) {
-        if (OnlyVisibleEnemies && !IsVisible(targetEnemy)) {
+        if (OnlyVisibleEnemies && !IsEnemyVisible(targetEnemy, LocalPlayer)) {
             targetEnemy = nullptr;
         } else {
             Vector3 targetPos = (AimTarget == 0) ? GetHeadPosition(targetEnemy) :
@@ -706,7 +739,8 @@ void AimbotRun() {
 
             float dist2D = Vector2::Distance(vecScreenCenter, vecScreenPos);
 
-            if (onScreen && dist2D <= AimbotFOV) {
+            if (onScreen && dist2D <= AimbotFOV &&
+                Vector3::Distance(GetPlayerLocation(targetEnemy), CameraMain(LocalPlayer)) <= AimDis) {
                 closestEnemy = targetEnemy;
                 closestDistance = (AimMode == 0) ?
                     Vector3::Distance(targetPos, CameraMain(LocalPlayer)) :
@@ -717,7 +751,7 @@ void AimbotRun() {
 
     for (void* enemy : currentPlayers) {
         if (!enemy || IsTeammate(enemy) || ShouldIgnoreEnemy(enemy)) continue;
-        if (OnlyVisibleEnemies && !IsVisible(enemy)) continue;
+        if (OnlyVisibleEnemies && !IsEnemyVisible(enemy, LocalPlayer)) continue;
         if (!IsTargetInPlayerView(LocalPlayer, enemy)) continue;
 
         Vector3 targetPos = (AimTarget == 0) ? GetHeadPosition(enemy) :
@@ -736,6 +770,8 @@ void AimbotRun() {
             Vector3::Distance(targetPos, CameraMain(LocalPlayer)) :
             dist2D;
 
+        if (Vector3::Distance(GetPlayerLocation(enemy), CameraMain(LocalPlayer)) > AimDis) continue;
+
         if (dist + switchThreshold < closestDistance) {
             closestDistance = dist;
             closestEnemy = enemy;
@@ -744,6 +780,14 @@ void AimbotRun() {
 
     if (closestEnemy) {
         targetEnemy = closestEnemy;
+        if (closestEnemy != aimProbTarget) {
+            aimProbTarget = closestEnemy;
+            float p = AimProb;
+            if (p < 1.0f) p = 1.0f;
+            if (p > 100.0f) p = 100.0f;
+            aimProbPass = (p >= 100.0f) || (((float)(rand() % 1000) / 10.0f) < p);
+        }
+        if (!aimProbPass) return;
         Vector3 targetPos = (AimTarget == 0) ? GetHeadPosition(closestEnemy) :
                              (AimTarget == 1) ? (GetHeadPosition(closestEnemy) - Vector3(0, 0.15f, 0)) :
                                                 GetHipPosition(closestEnemy);
