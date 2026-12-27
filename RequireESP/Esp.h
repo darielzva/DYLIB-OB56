@@ -727,6 +727,9 @@ void AimbotRun() {
         silentRestorePlayer = nullptr;
     }
 
+    // Silent aim must work even when the main Aimbot switch is off.
+    if (!Aimbot && !SilentAim) { targetEnemy = nullptr; return; }
+
     std::vector<void*> currentPlayers = GetEnemies(CurrentMatch);
     if (currentPlayers.empty()) { targetEnemy = nullptr; return; }
 
@@ -761,7 +764,6 @@ void AimbotRun() {
     for (void* enemy : currentPlayers) {
         if (!enemy || IsTeammate(enemy) || ShouldIgnoreEnemy(enemy)) continue;
         if (OnlyVisibleEnemies && !IsEnemyVisible(enemy, LocalPlayer)) continue;
-        if (!IsTargetInPlayerView(LocalPlayer, enemy)) continue;
 
         Vector3 targetPos = (AimTarget == 0) ? GetHeadPosition(enemy) :
                              (AimTarget == 1) ? (GetHeadPosition(enemy) - Vector3(0, 0.15f, 0)) :
@@ -809,14 +811,18 @@ void AimbotRun() {
         bool triggerOk = (AimWhen == 0 || (AimWhen == 1 && firing) || (AimWhen == 2 && scoped));
 
         if (SilentAim) {
-            // Silent aim: set aim rotation only for the shot, then restore the saved view next frame.
-            if (triggerOk && firing) {
-                silentSavedRot = currentRot;
-                silentRestorePlayer = LocalPlayer;
-                silentRestorePending = true;
+            // Silent aim: keep the saved view rotation and apply the target rotation
+            // only while the player is shooting. The saved view is restored at the
+            // start of the next frame.
+            if (firing) {
+                if (!silentRestorePending) {
+                    silentSavedRot = currentRot;
+                    silentRestorePlayer = LocalPlayer;
+                    silentRestorePending = true;
+                }
                 set_aim(LocalPlayer, aimRot);
             }
-        } else if (triggerOk) {
+        } else if (Aimbot && triggerOk) {
             Quaternion finalRot = Quaternion::Lerp(currentRot, aimRot, AimSpeed);
             set_aim(LocalPlayer, finalRot);
         }

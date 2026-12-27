@@ -2375,7 +2375,7 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
 
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Aimbot")) enabledRef:&Aimbot isWarning:NO];
 
-    gDimProvider = ^BOOL { return Aimbot; };
+    gDimProvider = ^BOOL { return Aimbot || SilentAim; };
     [self addCheckboxTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("Show FOV Circle")) enabledRef:&Fov isWarning:NO];
     [self addColorPickerTo:container atY:&y withText:LocalizedStringObjC(ENCRYPT_NS("FOV Color")) colorRef:fovColor withTitle:LocalizedStringObjC(ENCRYPT_NS("FOV Color"))];
 
@@ -2388,8 +2388,8 @@ void CloseActiveComboBoxIfAny(UIView *rootView) {
                    LocalizedStringObjC(ENCRYPT_NS("None")),
                    LocalizedStringObjC(ENCRYPT_NS("Bots")),
                    LocalizedStringObjC(ENCRYPT_NS("Knocked")),
-                   LocalizedStringObjC(ENCRYPT_NS("Invisible")),
                    LocalizedStringObjC(ENCRYPT_NS("Bots + Knocked")),
+                   LocalizedStringObjC(ENCRYPT_NS("Invisible")),
                    LocalizedStringObjC(ENCRYPT_NS("Bots + Invisible")),
                    LocalizedStringObjC(ENCRYPT_NS("Knocked + Invisible")),
                    LocalizedStringObjC(ENCRYPT_NS("All"))
