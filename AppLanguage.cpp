@@ -150,7 +150,12 @@ std::string LocalizedString(const std::string& key) {
         
         // SIDEBAR
         if (key == oxorany("Aimbot")) return oxorany("Aimbot");
-        if (key == oxorany("Visuals")) return oxorany("Visuais");
+        if (key == oxorany("Visuals")) return oxorany("Visuais");        if (key == oxorany("Combat")) return oxorany("Combate");
+        if (key == oxorany("Extras")) return oxorany("Extras");
+        if (key == oxorany("Dynamic Box")) return oxorany("Caixa dinâmica");
+        if (key == oxorany("Status")) return oxorany("Estado");
+        if (key == oxorany("Game binary loaded")) return oxorany("Binário do jogo carregado");
+        if (key == oxorany("Waiting for game binary")) return oxorany("Aguardando binário do jogo");
         if (key == oxorany("Weapon")) return oxorany("Arma");
         if (key == oxorany("Misc")) return oxorany("Misc");
         if (key == oxorany("Settings")) return oxorany("Ajustes");
@@ -303,7 +308,12 @@ std::string LocalizedString(const std::string& key) {
 
         // SIDEBAR
         if (key == oxorany("Aimbot")) return oxorany("Aimbot");
-        if (key == oxorany("Visuals")) return oxorany("Visuals");
+        if (key == oxorany("Visuals")) return oxorany("Visuals");        if (key == oxorany("Combat")) return oxorany("Combat");
+        if (key == oxorany("Extras")) return oxorany("Extras");
+        if (key == oxorany("Dynamic Box")) return oxorany("Dynamic Box");
+        if (key == oxorany("Status")) return oxorany("Status");
+        if (key == oxorany("Game binary loaded")) return oxorany("Game binary loaded");
+        if (key == oxorany("Waiting for game binary")) return oxorany("Waiting for game binary");
         if (key == oxorany("Weapon")) return oxorany("Weapon");
         if (key == oxorany("Misc")) return oxorany("Misc");
         if (key == oxorany("Settings")) return oxorany("Settings");
@@ -455,7 +465,12 @@ std::string LocalizedString(const std::string& key) {
         if (key == oxorany("Build and release information.")) return oxorany("Thông tin biên dịch và phát hành.");
 
         // SIDEBAR
-        if (key == oxorany("Visuals")) return oxorany("Hình ảnh");
+        if (key == oxorany("Visuals")) return oxorany("Hình ảnh");        if (key == oxorany("Combat")) return oxorany("Chiến đấu");
+        if (key == oxorany("Extras")) return oxorany("Tiện ích");
+        if (key == oxorany("Dynamic Box")) return oxorany("Hộp động");
+        if (key == oxorany("Status")) return oxorany("Trạng thái");
+        if (key == oxorany("Game binary loaded")) return oxorany("Đã tải nhị phân trò chơi");
+        if (key == oxorany("Waiting for game binary")) return oxorany("Đang chờ nhị phân trò chơi");
         if (key == oxorany("Weapon")) return oxorany("Vũ khí");
         if (key == oxorany("Misc")) return oxorany("Khác");
         if (key == oxorany("Settings")) return oxorany("Cài đặt");
@@ -609,7 +624,12 @@ std::string LocalizedString(const std::string& key) {
     
         // SIDEBAR
         if (key == oxorany("Aimbot")) return oxorany("Aimbot");
-        if (key == oxorany("Visuals")) return oxorany("Visuales");
+        if (key == oxorany("Visuals")) return oxorany("Visuales");        if (key == oxorany("Combat")) return oxorany("Combate");
+        if (key == oxorany("Extras")) return oxorany("Extras");
+        if (key == oxorany("Dynamic Box")) return oxorany("Caja dinámica");
+        if (key == oxorany("Status")) return oxorany("Estado");
+        if (key == oxorany("Game binary loaded")) return oxorany("Binario del juego cargado");
+        if (key == oxorany("Waiting for game binary")) return oxorany("Esperando el binario del juego");
         if (key == oxorany("Weapon")) return oxorany("Arma");
         if (key == oxorany("Misc")) return oxorany("Varios");
         if (key == oxorany("Settings")) return oxorany("Ajustes");

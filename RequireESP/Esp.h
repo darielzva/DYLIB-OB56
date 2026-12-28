@@ -67,6 +67,7 @@ inline float lerp(float a, float b, float f) { return ::clamp<float>(a + f * (b 
 inline ImColor collerp(ImColor a, ImColor b, float f) { return {a.Value.x + f * (b.Value.x - a.Value.x), a.Value.y + f * (b.Value.y - a.Value.y), a.Value.z + f * (b.Value.z - a.Value.z), a.Value.w + f * (b.Value.w - a.Value.w)}; }
 
 bool ESPEnable = false, ESPLine = false, ESPBox = false, ESP2DBox = false, ESP3DBox = false, ESP3DBox2 = false, Fov = false;
+bool ESPDynamicBox = false;
 bool ESPCount = false, ESPArrow = false, ESPArrow2 = false, ESPHealth = false, ESPHealth2 = false, ESPName = false;
 bool ESPOutline = false, ESPDistance = false, ESPDistance2 = false, RS = false;
 
@@ -628,7 +629,16 @@ void DrawEsp() {
 
         espDrawnCount++;
         if (ESPLine) drawList->AddLine(screenTopCenter, boxTopCenter, EspColor(espLineColor), 0.4f);
-        if (ESPBox) drawList->AddRect(topLeft, bottomRight, EspColor(espBoxColor), 0.0f, 0, 1.0f);
+        if (ESPBox) {
+            ImColor boxColor = EspColor(espBoxColor);
+            if (ESPDynamicBox) {
+                bool visible = OB56IC::linecastAvailable()
+                    ? HasLineOfSightTo(GetHeadPosition(player), LocalPlayer)
+                    : get_IsVisible(player);
+                boxColor = visible ? ImColor(255, 255, 255, 255) : ImColor(255, 45, 45, 255);
+            }
+            drawList->AddRect(topLeft, bottomRight, boxColor, 0.0f, 0, 1.0f);
+        }
 
         if (get_isLiving(player)) {
             int health = get_HP(player);
@@ -721,14 +731,54 @@ void DrawEsp() {
     }
 
     if (ESPCount && espDrawnCount > 0) {
-        char countText[48];
-        sprintf(countText, "Enemies: %d", espDrawnCount);
-        float countSize = espCountSize;
-        if (countSize < 8.0f) countSize = 8.0f;
-        if (countSize > 64.0f) countSize = 64.0f;
-        ImVec2 countTextSize = ImGui::GetFont()->CalcTextSizeA(countSize, FLT_MAX, 0.0f, countText);
-        ImVec2 countPos(screenWidth / 2.0f - countTextSize.x / 2.0f, screenHeight * 0.09f);
-        drawList->AddText(ImGui::GetFont(), countSize, countPos, EspColor(espCountColor), countText);
+        char countText[16];
+        sprintf(countText, "%d", espDrawnCount);
+        const char* label = "Enemies";
+        float baseSize = espCountSize;
+        if (baseSize < 10.0f) baseSize = 10.0f;
+        if (baseSize > 40.0f) baseSize = 40.0f;
+        float fontSize = baseSize * 0.62f;
+        ImFont* font = ImGui::GetFont();
+        ImVec2 labelSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, label);
+        ImVec2 countSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, countText);
+
+        float pillH = baseSize * 1.9f;
+        float badgeH = pillH * 0.62f;
+        float badgeW = fmaxf(badgeH, countSize.x + badgeH * 0.6f);
+        float iconW = fontSize * 1.05f;
+        float padX = pillH * 0.38f;
+        float gap = fontSize * 0.45f;
+        float totalW = padX + iconW + gap * 0.8f + labelSize.x + gap + badgeW + pillH * 0.28f;
+
+        float centerX = screenWidth / 2.0f;
+        float top = screenHeight * 0.075f;
+        ImVec2 pillMin(centerX - totalW / 2.0f, top);
+        ImVec2 pillMax(centerX + totalW / 2.0f, top + pillH);
+        float radius = pillH * 0.5f;
+        ImColor accent = EspColor(espCountColor);
+
+        drawList->AddRectFilled(pillMin, pillMax, ImColor(10, 12, 20, 215), radius);
+        drawList->AddRect(pillMin, pillMax, ImColor(84, 90, 116, 170), radius, 0, 1.0f);
+
+        float centerY = top + pillH / 2.0f;
+        float iconX = pillMin.x + padX;
+        float headR = iconW * 0.24f;
+        drawList->AddCircleFilled(ImVec2(iconX + iconW * 0.5f, centerY - iconW * 0.20f), headR, accent);
+        drawList->AddRectFilled(ImVec2(iconX + iconW * 0.14f, centerY - iconW * 0.01f),
+                                ImVec2(iconX + iconW * 0.86f, centerY + iconW * 0.42f),
+                                accent, iconW * 0.22f);
+
+        float textX = iconX + iconW + gap;
+        drawList->AddText(font, fontSize, ImVec2(textX, centerY - labelSize.y / 2.0f),
+                          ImColor(236, 239, 249, 255), label);
+
+        float badgeX = textX + labelSize.x + gap;
+        ImVec2 badgeMin(badgeX, centerY - badgeH / 2.0f);
+        ImVec2 badgeMax(badgeX + badgeW, centerY + badgeH / 2.0f);
+        drawList->AddRectFilled(badgeMin, badgeMax, accent, badgeH * 0.5f);
+        drawList->AddText(font, fontSize,
+                          ImVec2(badgeX + (badgeW - countSize.x) / 2.0f, centerY - countSize.y / 2.0f),
+                          ImColor(255, 255, 255, 255), countText);
     }
 }
 

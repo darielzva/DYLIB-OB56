@@ -39,6 +39,7 @@ extern __struct_MenuContext *__ctx;
 extern bool StreamerMode;
 
 extern bool ESPEnable, ESPLine, ESPBox, ESP2DBox, ESP3DBox, ESP3DBox2, Fov;
+extern bool ESPDynamicBox;
 extern bool ESPCount, ESPArrow, ESPArrow2, ESPHealth, ESPHealth2, ESPName;
 extern bool ESPOutline, ESPDistance, ESPDistance2, RS;
 extern float sliderDistanceValue;
