@@ -49,7 +49,7 @@ inline void* findSymbolInMachO(const mach_header_64* header, intptr_t slide, con
     const char* strtab = reinterpret_cast<const char*>(slide) + symtab->stroff;
     const size_t wantedLen = std::strlen(wanted);
     for (uint32_t i = 0; i < symtab->nsyms; ++i) {
-        uint32_t strx = syms[i].n_strx;
+        uint32_t strx = syms[i].n_un.n_strx;
         if (strx >= symtab->strsize) continue;
         const char* name = strtab + strx;
         if (std::strncmp(name, wanted, wantedLen + 1) != 0) continue;
