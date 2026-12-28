@@ -323,10 +323,10 @@ BOOL gLightTheme = NO;
 static BOOL (^gDimProvider)(void) = nil;
 static NSMutableArray *gDimRows = nil;
 
-static const CGFloat kMenuW = 530.0;
-static const CGFloat kMenuH = 346.0;
-static const CGFloat kTopH = 44.0;
-static const CGFloat kSidebarW = 74.0;
+static const CGFloat kMenuW = 520.0;
+static const CGFloat kMenuH = 372.0;
+static const CGFloat kTopH = 58.0;
+static const CGFloat kSidebarW = 70.0;
 
 typedef NS_ENUM(NSUInteger, MenuTab) {
     MenuTabCombat   = 0,
@@ -339,20 +339,20 @@ static UIColor *flkRGB(CGFloat r, CGFloat g, CGFloat b) {
     return [UIColor colorWithRed:r / 255.0 green:g / 255.0 blue:b / 255.0 alpha:1.0];
 }
 // Dark theme (default, matches reference)
-static UIColor *flkColor(void)    { return gLightTheme ? flkRGB(255, 255, 255) : flkRGB(11, 11, 13); }
-static UIColor *flkBg(void)       { return gLightTheme ? flkRGB(255, 255, 255) : flkRGB(11, 11, 13); }
-static UIColor *flkSidebar(void)  { return gLightTheme ? flkRGB(245, 245, 247) : flkRGB(15, 15, 17); }
-static UIColor *flkCard(void)     { return gLightTheme ? flkRGB(239, 239, 244) : flkRGB(28, 28, 32); }
-static UIColor *flkTrack(void)    { return gLightTheme ? flkRGB(214, 214, 221) : flkRGB(52, 52, 58); }
-static UIColor *flkLine(void)     { return gLightTheme ? flkRGB(230, 230, 235) : flkRGB(30, 30, 34); }
-static UIColor *flkText(void)     { return gLightTheme ? flkRGB(18, 18, 22) : flkRGB(242, 242, 245); }
-static UIColor *flkSub(void)      { return gLightTheme ? flkRGB(110, 110, 120) : flkRGB(142, 142, 150); }
-static UIColor *flkDim(void)      { return gLightTheme ? flkRGB(186, 186, 194) : flkRGB(92, 92, 99); }
-static UIColor *flkActiveRow(void){ return gLightTheme ? flkRGB(232, 232, 238) : flkRGB(42, 42, 47); }
-static UIColor *flkIconBox(void)  { return gLightTheme ? flkRGB(228, 228, 234) : flkRGB(38, 38, 43); }
-static UIColor *flkIconIdle(void) { return gLightTheme ? flkRGB(118, 118, 128) : flkRGB(160, 160, 168); }
-static UIColor *flkSegBg(void)    { return gLightTheme ? flkRGB(232, 232, 237) : flkRGB(42, 42, 46); }
-static UIColor *flkSideText(void) { return gLightTheme ? flkRGB(58, 58, 66) : flkRGB(201, 201, 207); }
+static UIColor *flkColor(void)    { return gLightTheme ? flkRGB(255, 255, 255) : flkRGB(14, 19, 34); }
+static UIColor *flkBg(void)       { return gLightTheme ? flkRGB(255, 255, 255) : flkRGB(14, 19, 34); }
+static UIColor *flkSidebar(void)  { return gLightTheme ? flkRGB(255, 255, 255) : flkRGB(14, 19, 34); }
+static UIColor *flkCard(void)     { return gLightTheme ? flkRGB(240, 241, 246) : flkRGB(21, 28, 48); }
+static UIColor *flkTrack(void)    { return gLightTheme ? flkRGB(214, 214, 221) : flkRGB(46, 56, 84); }
+static UIColor *flkLine(void)     { return gLightTheme ? flkRGB(226, 228, 236) : flkRGB(38, 48, 74); }
+static UIColor *flkText(void)     { return gLightTheme ? flkRGB(18, 18, 22) : flkRGB(243, 245, 250); }
+static UIColor *flkSub(void)      { return gLightTheme ? flkRGB(110, 110, 120) : flkRGB(139, 147, 171); }
+static UIColor *flkDim(void)      { return gLightTheme ? flkRGB(186, 186, 194) : flkRGB(86, 96, 122); }
+static UIColor *flkActiveRow(void){ return gLightTheme ? flkRGB(232, 232, 238) : flkRGB(30, 40, 68); }
+static UIColor *flkIconBox(void)  { return gLightTheme ? flkRGB(228, 228, 234) : flkRGB(30, 40, 68); }
+static UIColor *flkIconIdle(void) { return gLightTheme ? flkRGB(118, 118, 128) : flkRGB(139, 147, 171); }
+static UIColor *flkSegBg(void)    { return gLightTheme ? flkRGB(232, 232, 237) : flkRGB(21, 28, 48); }
+static UIColor *flkSideText(void) { return gLightTheme ? flkRGB(58, 58, 66) : flkRGB(201, 205, 220); }
 
 @implementation _m1Bf03WvGkXe {
     UIView *menuContainer;
@@ -369,6 +369,7 @@ static UIColor *flkSideText(void) { return gLightTheme ? flkRGB(58, 58, 66) : fl
     CGPoint initialTouchPoint;
     float menuAlpha;
     UILabel *topTitleLabel;
+    UILabel *topSubtitleLabel;
     UIView *topBarView;
     UIView *topLineView;
     UIView *dividerView;
@@ -817,10 +818,10 @@ NSArray<UIColor *> *colorValues = @[
 
     menuContainer = [[UIView alloc] initWithFrame:menuFrame];
     menuContainer.alpha = menuAlpha;
-    menuContainer.layer.cornerRadius = 26;
+    menuContainer.layer.cornerRadius = 32;
     menuContainer.layer.cornerCurve = kCACornerCurveContinuous;
     menuContainer.layer.masksToBounds = YES;
-    menuContainer.layer.borderWidth = 0.8;
+    menuContainer.layer.borderWidth = 1.0;
     [self.view addSubview:menuContainer];
 
     topBarView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, kMenuW, kTopH)];
@@ -922,10 +923,17 @@ NSArray<UIColor *> *colorValues = @[
         [sub removeFromSuperview];
     }
 
-    topTitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 0, kMenuW - 120, kTopH)];
+    topTitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(22, 9, kMenuW - 130, 24)];
     topTitleLabel.textAlignment = NSTextAlignmentLeft;
     topTitleLabel.userInteractionEnabled = NO;
     [topBarView addSubview:topTitleLabel];
+
+    topSubtitleLabel = [[UILabel alloc] initWithFrame:CGRectMake(22, 33, kMenuW - 130, 16)];
+    topSubtitleLabel.textAlignment = NSTextAlignmentLeft;
+    topSubtitleLabel.font = fontRegular ? [fontRegular fontWithSize:12] : [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    topSubtitleLabel.textColor = flkSub();
+    topSubtitleLabel.userInteractionEnabled = NO;
+    [topBarView addSubview:topSubtitleLabel];
 
     CGFloat tw = 64, th = 30;
     themeToggleView = [[UIView alloc] initWithFrame:CGRectMake(kMenuW - 18 - tw, (kTopH - th) / 2, tw, th)];
@@ -978,7 +986,7 @@ NSArray<UIColor *> *colorValues = @[
     NSArray<UIImage *> *tabIcons = @[iconAimbot, iconEye, iconMisc, iconSettings];
 
     CGFloat width = self.sidebarScroll.bounds.size.width;
-    CGFloat itemHeight = 54, itemWidth = width - 16, sideInset = 8, topInset = 14;
+    CGFloat itemHeight = 60, topInset = 14;
     CGFloat cursor = topInset;
 
     for (int i = 0; i < 4; i++) {
@@ -987,29 +995,31 @@ NSArray<UIColor *> *colorValues = @[
         UIView *tabItem = [[UIView alloc] initWithFrame:CGRectMake(0, cursor, width, itemHeight)];
         tabItem.tag = 1000 + i;
 
-        UIView *bg = [[UIView alloc] initWithFrame:CGRectMake(sideInset, 2, itemWidth, itemHeight - 4)];
+        UIView *bg = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, itemHeight)];
         bg.tag = 2000;
         bg.backgroundColor = UIColor.clearColor;
-        bg.layer.cornerRadius = 16;
         bg.userInteractionEnabled = NO;
         [tabItem addSubview:bg];
 
-        CGFloat boxSize = 42;
-        UIView *iconBox = [[UIView alloc] initWithFrame:CGRectMake((itemWidth - boxSize) / 2, (itemHeight - 4 - boxSize) / 2, boxSize, boxSize)];
-        iconBox.backgroundColor = selected ? self.panelAccentColor : flkIconBox();
-        iconBox.layer.cornerRadius = 14;
+        CGFloat boxSize = 46;
+        UIView *iconBox = [[UIView alloc] initWithFrame:CGRectMake((width - boxSize) / 2, (itemHeight - boxSize) / 2, boxSize, boxSize)];
+        iconBox.backgroundColor = selected ? [self.panelAccentColor colorWithAlphaComponent:(gLightTheme ? 0.14 : 0.18)] : UIColor.clearColor;
+        iconBox.layer.cornerRadius = 15;
         iconBox.layer.cornerCurve = kCACornerCurveContinuous;
+        iconBox.layer.borderWidth = selected ? 1.5 : 0.0;
+        iconBox.layer.borderColor = selected ? self.panelAccentColor.CGColor : UIColor.clearColor.CGColor;
         iconBox.userInteractionEnabled = NO;
         [bg addSubview:iconBox];
 
-        UIImageView *iconView = [[UIImageView alloc] initWithFrame:CGRectMake((boxSize - 20) / 2, (boxSize - 20) / 2, 20, 20)];
+        CGFloat iconSize = selected ? 22 : 21;
+        UIImageView *iconView = [[UIImageView alloc] initWithFrame:CGRectMake((boxSize - iconSize) / 2, (boxSize - iconSize) / 2, iconSize, iconSize)];
         iconView.tag = 3000;
         iconView.contentMode = UIViewContentModeScaleAspectFit;
         UIImage *iconImage = (i < (int)tabIcons.count) ? tabIcons[i] : nil;
         if (iconImage) {
             iconView.image = [iconImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
         }
-        iconView.tintColor = selected ? UIColor.whiteColor : flkIconIdle();
+        iconView.tintColor = selected ? (gLightTheme ? self.panelAccentColor : UIColor.whiteColor) : flkIconIdle();
         [iconBox addSubview:iconView];
 
         UIButton *tap = [[UIButton alloc] initWithFrame:CGRectMake(0, 0, width, itemHeight)];
@@ -1064,11 +1074,16 @@ NSArray<UIColor *> *colorValues = @[
 }
 
 - (void)updateTopTitle {
-    if (!topTitleLabel) return;
-    UIFont *nameFont = fontSemiBold ? [fontSemiBold fontWithSize:17] : [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
-    topTitleLabel.font = nameFont;
-    topTitleLabel.textColor = flkText();
-    topTitleLabel.text = @"ÑASTRAL IOS";
+    if (topTitleLabel) {
+        UIFont *nameFont = fontSemiBold ? [fontSemiBold fontWithSize:18] : [UIFont systemFontOfSize:18 weight:UIFontWeightBold];
+        topTitleLabel.font = nameFont;
+        topTitleLabel.textColor = flkText();
+        topTitleLabel.text = @"ÑASTRAL IOS";
+    }
+    if (topSubtitleLabel) {
+        topSubtitleLabel.text = [self titleForCurrentTab];
+        topSubtitleLabel.textColor = flkSub();
+    }
 }
 
 - (void)_handleTapGesture:(UIGestureRecognizer *)gesture {
@@ -1133,19 +1148,13 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
         }
     }
 
-    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(18, 14, contentView.bounds.size.width - 36, 36)];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(18, 0, contentView.bounds.size.width - 36, 0)];
     header.tag = 9999;
     header.backgroundColor = UIColor.clearColor;
+    header.hidden = YES;
     [contentView addSubview:header];
 
-    UIFont *headingFont = fontSemiBold ? [fontSemiBold fontWithSize:15] : [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-    UILabel *heading = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, header.bounds.size.width, 36)];
-    heading.font = headingFont;
-    heading.textColor = flkSub();
-    heading.text = [self titleForCurrentTab];
-    [header addSubview:heading];
-
-    CGFloat startY = 14 + 36 + 4;
+    CGFloat startY = 12;
     CGRect contentFrame = CGRectMake(0, startY, contentView.bounds.size.width, contentView.bounds.size.height - startY);
 
     switch (currentTab) {
@@ -1303,6 +1312,8 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, *currentY, parent.bounds.size.width, rowHeight)];
     row.backgroundColor = flkCard();
     row.layer.cornerRadius = 14;
+    row.layer.borderWidth = 0.7;
+    row.layer.borderColor = flkLine().CGColor;
     row.layer.cornerCurve = kCACornerCurveContinuous;
     row.clipsToBounds = YES;
     [parent addSubview:row];
@@ -1391,6 +1402,8 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, *currentY, rowWidth, rowHeight)];
     row.backgroundColor = flkCard();
     row.layer.cornerRadius = 14;
+    row.layer.borderWidth = 0.7;
+    row.layer.borderColor = flkLine().CGColor;
     row.layer.cornerCurve = kCACornerCurveContinuous;
     row.clipsToBounds = YES;
     [parent addSubview:row];
@@ -1572,6 +1585,8 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, *currentY, rowWidth, rowHeight)];
     row.backgroundColor = flkCard();
     row.layer.cornerRadius = 14;
+    row.layer.borderWidth = 0.7;
+    row.layer.borderColor = flkLine().CGColor;
     row.layer.cornerCurve = kCACornerCurveContinuous;
     row.clipsToBounds = YES;
     [parent addSubview:row];
@@ -1725,6 +1740,8 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     UIView *button = [[UIView alloc] initWithFrame:CGRectMake(0, *currentY, width, height)];
     button.backgroundColor = flkCard();
     button.layer.cornerRadius = 14;
+    button.layer.borderWidth = 0.7;
+    button.layer.borderColor = flkLine().CGColor;
     button.layer.cornerCurve = kCACornerCurveContinuous;
     button.clipsToBounds = YES;
     [parent addSubview:button];
@@ -1810,6 +1827,8 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, *currentY, width, rowHeight)];
     row.backgroundColor = flkCard();
     row.layer.cornerRadius = 14;
+    row.layer.borderWidth = 0.7;
+    row.layer.borderColor = flkLine().CGColor;
     row.layer.cornerCurve = kCACornerCurveContinuous;
     row.clipsToBounds = YES;
     [parent addSubview:row];
@@ -1863,6 +1882,8 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, *currentY, cardWidth, cardHeight)];
     card.backgroundColor = flkCard();
     card.layer.cornerRadius = 14;
+    card.layer.borderWidth = 0.7;
+    card.layer.borderColor = flkLine().CGColor;
     card.layer.cornerCurve = kCACornerCurveContinuous;
     card.clipsToBounds = YES;
     [parent addSubview:card];
@@ -1996,6 +2017,8 @@ __attribute__((always_inline)) void applyDiagonalMaskToView(UIView *view, CGFloa
     UIView *container = [[UIView alloc] initWithFrame:CGRectMake(padding, *currentY, width, rowHeight)];
     container.backgroundColor = flkCard();
     container.layer.cornerRadius = 14;
+    container.layer.borderWidth = 0.7;
+    container.layer.borderColor = flkLine().CGColor;
     container.layer.cornerCurve = kCACornerCurveContinuous;
     container.clipsToBounds = YES;
     [parent addSubview:container];

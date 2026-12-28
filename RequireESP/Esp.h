@@ -440,21 +440,32 @@ bool IsVisible(void* player) {
     return get_IsVisible(player);
 }
 
-// Wall check with Physics.Linecast. The ray stops before the target so the
-// enemy collider does not count as an obstacle.
+// Single ray test. The ray starts after the origin collider and stops well
+// before the target, so neither the shooter nor the target counts as cover.
+static bool EspLosClear(Vector3 origin, Vector3 target) {
+    Vector3 delta = target - origin;
+    float len = delta.magnitude();
+    if (len < 0.05f) return true;
+    Vector3 dir = delta / len;
+    Vector3 start = origin + dir * 0.45f;
+    Vector3 end = target - dir * 0.7f;
+    if (Vector3::Distance(start, end) <= 0.05f) return true;
+    return !OB56IC::linecast(start, end);
+}
+
+// Wall check with Physics.Linecast. First try from the camera (what the player
+// sees), then from the player head (third person fallback).
 static bool HasLineOfSightTo(Vector3 target, void* localPlayer) {
     if (!OB56IC::linecastAvailable()) return true;
+    void* cam = get_main();
+    if (cam) {
+        Vector3 camPos = get_position(cam);
+        if (!(camPos == Vector3(0, 0, 0)) && EspLosClear(camPos, target)) return true;
+    }
     Vector3 origin = localPlayer ? GetHeadPosition(localPlayer) : Vector3();
     if (origin == Vector3(0, 0, 0)) origin = CameraMain(localPlayer);
     if (origin == Vector3(0, 0, 0)) return true;
-    Vector3 delta = target - origin;
-    float len = delta.magnitude();
-    if (len < 0.01f) return true;
-    Vector3 dir = delta / len;
-    Vector3 start = origin + dir * 0.4f;
-    Vector3 end = target - dir * 0.25f;
-    if (Vector3::Distance(start, end) <= 0.02f) return true;
-    return !OB56IC::linecast(start, end);
+    return EspLosClear(origin, target);
 }
 
 // Stricter visibility test for "Only Visible" aimbot.
@@ -633,7 +644,8 @@ void DrawEsp() {
             ImColor boxColor = EspColor(espBoxColor);
             if (ESPDynamicBox) {
                 bool visible = OB56IC::linecastAvailable()
-                    ? HasLineOfSightTo(GetHeadPosition(player), LocalPlayer)
+                    ? (HasLineOfSightTo(GetHeadPosition(player), LocalPlayer) ||
+                       HasLineOfSightTo(GetChestPosition(player), LocalPlayer))
                     : get_IsVisible(player);
                 boxColor = visible ? ImColor(255, 255, 255, 255) : ImColor(255, 45, 45, 255);
             }
@@ -738,17 +750,18 @@ void DrawEsp() {
         if (baseSize < 10.0f) baseSize = 10.0f;
         if (baseSize > 40.0f) baseSize = 40.0f;
         float fontSize = baseSize * 0.62f;
+        float countFontSize = fontSize * 0.86f;
         ImFont* font = ImGui::GetFont();
         ImVec2 labelSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, label);
-        ImVec2 countSize = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, countText);
+        ImVec2 countSize = font->CalcTextSizeA(countFontSize, FLT_MAX, 0.0f, countText);
 
-        float pillH = baseSize * 1.9f;
-        float badgeH = pillH * 0.62f;
-        float badgeW = fmaxf(badgeH, countSize.x + badgeH * 0.6f);
+        float pillH = baseSize * 1.85f;
+        float badgeD = pillH * 0.68f;
         float iconW = fontSize * 1.05f;
-        float padX = pillH * 0.38f;
-        float gap = fontSize * 0.45f;
-        float totalW = padX + iconW + gap * 0.8f + labelSize.x + gap + badgeW + pillH * 0.28f;
+        float padL = pillH * 0.42f;
+        float gap = fontSize * 0.42f;
+        float padR = pillH * 0.16f;
+        float totalW = padL + iconW + gap + labelSize.x + gap + badgeD + padR;
 
         float centerX = screenWidth / 2.0f;
         float top = screenHeight * 0.075f;
@@ -756,28 +769,28 @@ void DrawEsp() {
         ImVec2 pillMax(centerX + totalW / 2.0f, top + pillH);
         float radius = pillH * 0.5f;
         ImColor accent = EspColor(espCountColor);
+        ImColor iconColor(139, 108, 255, 255);
 
-        drawList->AddRectFilled(pillMin, pillMax, ImColor(10, 12, 20, 215), radius);
-        drawList->AddRect(pillMin, pillMax, ImColor(84, 90, 116, 170), radius, 0, 1.0f);
+        drawList->AddRectFilled(pillMin, pillMax, ImColor(13, 15, 24, 235), radius);
+        drawList->AddRect(pillMin, pillMax, ImColor(255, 255, 255, 28), radius, 0, 1.0f);
 
         float centerY = top + pillH / 2.0f;
-        float iconX = pillMin.x + padX;
-        float headR = iconW * 0.24f;
-        drawList->AddCircleFilled(ImVec2(iconX + iconW * 0.5f, centerY - iconW * 0.20f), headR, accent);
-        drawList->AddRectFilled(ImVec2(iconX + iconW * 0.14f, centerY - iconW * 0.01f),
-                                ImVec2(iconX + iconW * 0.86f, centerY + iconW * 0.42f),
-                                accent, iconW * 0.22f);
+        float iconX = pillMin.x + padL;
+        float headR = iconW * 0.23f;
+        drawList->AddCircleFilled(ImVec2(iconX + iconW * 0.5f, centerY - iconW * 0.20f), headR, iconColor);
+        drawList->AddRectFilled(ImVec2(iconX + iconW * 0.16f, centerY - iconW * 0.02f),
+                                ImVec2(iconX + iconW * 0.84f, centerY + iconW * 0.40f),
+                                iconColor, iconW * 0.26f);
 
         float textX = iconX + iconW + gap;
         drawList->AddText(font, fontSize, ImVec2(textX, centerY - labelSize.y / 2.0f),
-                          ImColor(236, 239, 249, 255), label);
+                          ImColor(240, 242, 248, 255), label);
 
         float badgeX = textX + labelSize.x + gap;
-        ImVec2 badgeMin(badgeX, centerY - badgeH / 2.0f);
-        ImVec2 badgeMax(badgeX + badgeW, centerY + badgeH / 2.0f);
-        drawList->AddRectFilled(badgeMin, badgeMax, accent, badgeH * 0.5f);
-        drawList->AddText(font, fontSize,
-                          ImVec2(badgeX + (badgeW - countSize.x) / 2.0f, centerY - countSize.y / 2.0f),
+        ImVec2 badgeCenter(badgeX + badgeD / 2.0f, centerY);
+        drawList->AddCircleFilled(badgeCenter, badgeD / 2.0f, accent);
+        drawList->AddText(font, countFontSize,
+                          ImVec2(badgeCenter.x - countSize.x / 2.0f, centerY - countSize.y / 2.0f),
                           ImColor(255, 255, 255, 255), countText);
     }
 }
